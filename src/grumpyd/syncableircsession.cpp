@@ -350,7 +350,7 @@ void SyncableIRCSession::OnKICK(libircclient::Parser *px, libircclient::Channel 
 {
     IRCSession::OnKICK(px, channel);
     //this->ResyncChannel(channel);
-    if (px->GetParameters().count() < 2)
+    if (!channel || px->GetParameters().count() < 2)
         return;
     this->resyncULRemove(channel, px->GetParameters()[1]);
 }
@@ -359,7 +359,7 @@ void SyncableIRCSession::OnPart(libircclient::Parser *px, libircclient::Channel 
 {
     IRCSession::OnPart(px, channel);
     //this->ResyncChannel(channel);
-    if (!px->GetSourceUserInfo())
+    if (!channel || !px->GetSourceUserInfo())
         return;
     this->resyncULRemove(channel, px->GetSourceUserInfo()->GetNick());
 }

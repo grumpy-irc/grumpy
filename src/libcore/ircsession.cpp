@@ -818,6 +818,8 @@ void IRCSession::OnIRCSelfNICK(libircclient::Parser *px, QString previous, QStri
 
 void IRCSession::OnKICK(libircclient::Parser *px, libircclient::Channel *channel)
 {
+    if (!channel || px->GetParameters().count() < 2)
+        return;
     QString l = channel->GetName().toLower();
     if (!this->channels.contains(l))
         return;
@@ -883,6 +885,8 @@ void IRCSession::OnMOTD(libircclient::Parser *px)
 
 void IRCSession::OnPart(libircclient::Parser *px, libircclient::Channel *channel)
 {
+    if (!channel)
+        return;
     if (!this->channels.contains(channel->GetName().toLower()))
         return;
     Scrollback *sc = this->channels[channel->GetName().toLower()];
