@@ -14,10 +14,10 @@
 
 using namespace GrumpyIRC;
 
-NetworkSniffer_Item::NetworkSniffer_Item(QByteArray data, bool is_outgoing)
+NetworkSniffer_Item::NetworkSniffer_Item(const QString &text, bool is_outgoing)
 {
     this->IsOutgoing = is_outgoing;
-    this->Text = QString(data);
+    this->Text = text;
     this->Time = QDateTime::currentDateTime();
 }
 

@@ -24,7 +24,7 @@ namespace GrumpyIRC
     class LIBCORESHARED_EXPORT NetworkSniffer_Item : public libirc::SerializableItem
     {
         public:
-            NetworkSniffer_Item(QByteArray data, bool is_outgoing);
+            NetworkSniffer_Item(const QString &text, bool is_outgoing);
             NetworkSniffer_Item(QHash<QString, QVariant> hash);
             QHash<QString, QVariant> ToHash() override;
             void LoadHash(QHash<QString, QVariant> hash) override;

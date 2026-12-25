@@ -762,7 +762,7 @@ void IRCSession::OnOutgoingRawMessage(QByteArray message)
 {
     if (!this->snifferEnabled)
         return;
-    this->snifferData.append(NetworkSniffer_Item(message, true));
+    this->snifferData.append(NetworkSniffer_Item(this->network->DecodeText(message), true));
     while (this->snifferData.size() > this->maxSnifferBufferSize)
         this->snifferData.removeFirst();
 }
@@ -1580,7 +1580,7 @@ void IRCSession::OnIncomingRawMessage(QByteArray message)
 {
     if (!this->snifferEnabled)
         return;
-    this->snifferData.append(NetworkSniffer_Item(message, false));
+    this->snifferData.append(NetworkSniffer_Item(this->network->DecodeText(message), false));
     while (((unsigned int)this->snifferData.size()) > this->maxSnifferBufferSize)
         this->snifferData.removeFirst();
 }

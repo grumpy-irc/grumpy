@@ -144,7 +144,7 @@ void GrumpyConf::SetEncoding(libircclient::Encoding encoding)
 
 libircclient::Encoding GrumpyConf::GetEncoding()
 {
-    return static_cast<libircclient::Encoding> (GCFG->GetValueAsInt("encoding"));
+    return libircclient::Network::EncodingFromInt(GCFG->GetValueAsInt("encoding"));
 }
 
 QString GrumpyConf::GetNoticeFormat()

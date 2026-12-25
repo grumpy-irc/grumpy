@@ -92,7 +92,6 @@ PreferencesWin::PreferencesWin(QWidget *parent) : QDialog(parent), ui(new Ui::Pr
     this->ui->comboBoxEncoding->addItem("Default");
     this->ui->comboBoxEncoding->addItem("ASCII");
     this->ui->comboBoxEncoding->addItem("UTF-8");
-    this->ui->comboBoxEncoding->addItem("UTF-16");
     this->ui->comboBoxEncoding->addItem("Latin");
 
     switch (CONF->GetEncoding())
@@ -106,11 +105,8 @@ PreferencesWin::PreferencesWin(QWidget *parent) : QDialog(parent), ui(new Ui::Pr
         case libircclient::EncodingUTF8:
             this->ui->comboBoxEncoding->setCurrentIndex(2);
             break;
-        case libircclient::EncodingUTF16:
-            this->ui->comboBoxEncoding->setCurrentIndex(3);
-            break;
         case libircclient::EncodingLatin:
-            this->ui->comboBoxEncoding->setCurrentIndex(4);
+            this->ui->comboBoxEncoding->setCurrentIndex(3);
             break;
     }
 
@@ -178,9 +174,6 @@ void PreferencesWin::accept()
             CONF->SetEncoding(libircclient::EncodingUTF8);
             break;
         case 3:
-            CONF->SetEncoding(libircclient::EncodingUTF16);
-            break;
-        case 4:
             CONF->SetEncoding(libircclient::EncodingLatin);
             break;
     }
