@@ -101,7 +101,6 @@ void DatabaseQtSQL::LoadUsers()
 {
     Q_ASSERT(User::UserInfo.empty());
     QSqlQuery userlist = this->db.exec("SELECT id, name, password, role, is_locked FROM users ORDER BY id;");
-    userlist.setForwardOnly(true);
 
     if (!userlist.isActive())
     {
