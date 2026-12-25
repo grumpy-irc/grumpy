@@ -356,20 +356,14 @@ void IRCSession::SyncWindows(QHash<QString, QVariant> scrollbacks, QHash<QString
     }
 }
 
-QDateTime IRCSession::getTrueTime(const QDateTime& server_time)
+QDateTime IRCSession::getTrueTime(libircclient::Parser *px)
 {
     if (this->IgnoreServerTime)
         return QDateTime::currentDateTime();
-
-    if (!this->timeSynchronized)
-    {
-        // Let's assume that server_time is current time
-        this->timeOffset = server_time.msecsTo(QDateTime::currentDateTime());
-        GRUMPY_DEBUG("Network " + this->network->GetNetworkName() + " (" + QString::number(this->SID) + ") time offset set to " +
-                     QString::number(this->timeOffset) + "ms", 1);
-        this->timeSynchronized = true;
-    }
-    return server_time.addMSecs(this->timeOffset);
+    // Messages without server time have a local time already
+    if (!px->HasServerTime())
+        return px->GetTimestamp();
+    return px->GetTimestamp().addMSecs(this->timeOffset).toLocalTime();
 }
 
 bool IRCSession::isRetrievingWhoInfo(const QString& channel)
@@ -412,7 +406,7 @@ void IRCSession::whoisIs(libircclient::Parser *parser)
     if (parser->GetParameters().count() < 2)
         return;
 
-    this->systemWindow->InsertText("WHOIS: " + parser->GetParameters()[1] + " " + parser->GetText(), this->getTrueTime(parser->GetTimestamp()));
+    this->systemWindow->InsertText("WHOIS: " + parser->GetParameters()[1] + " " + parser->GetText(), this->getTrueTime(parser));
 }
 
 Scrollback *IRCSession::GetScrollbackForUser(QString user)
@@ -826,7 +820,7 @@ void IRCSession::OnIRCSelfJoin(libircclient::Channel *channel)
 void IRCSession::OnIRCSelfNICK(libircclient::Parser *px, QString previous, QString nick)
 {
     Q_UNUSED(px);
-    this->systemWindow->InsertText("Your nick was changed from " + previous + " to " + nick, this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("Your nick was changed from " + previous + " to " + nick, this->getTrueTime(px));
 }
 
 void IRCSession::OnKICK(libircclient::Parser *px, libircclient::Channel *channel)
@@ -837,7 +831,7 @@ void IRCSession::OnKICK(libircclient::Parser *px, libircclient::Channel *channel
     if (!this->channels.contains(l))
         return;
     this->channels[l]->UserListChange(px->GetParameters()[1], nullptr, UserListChange_Remove);
-    this->channels[l]->InsertText(ScrollbackItem("kicked " + px->GetParameters()[1] + " from channel: " + px->GetText(), ScrollbackItemType_Kick, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    this->channels[l]->InsertText(ScrollbackItem("kicked " + px->GetParameters()[1] + " from channel: " + px->GetText(), ScrollbackItemType_Kick, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 #define CTCP_SEPARATOR QString((char)1)
@@ -860,13 +854,13 @@ void IRCSession::OnCTCP(libircclient::Parser *px, QString ctcp, QString pars)
         Scrollback *sc = this->GetScrollbackForChannel(target);
         if (!sc)
         {
-            this->systemWindow->InsertText("Incoming CTCP for unknown target (" + target +  ") from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px->GetTimestamp()));
+            this->systemWindow->InsertText("Incoming CTCP for unknown target (" + target +  ") from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px));
             return;
         }
     }
     if (!px->GetSourceUserInfo())
     {
-        this->systemWindow->InsertText("Ignoring CTCP from unknown source for " + target + " from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText("Ignoring CTCP from unknown source for " + target + " from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px));
         return;
     }
     if (ctcp == "CLIENTINFO")
@@ -888,12 +882,12 @@ void IRCSession::OnCTCP(libircclient::Parser *px, QString ctcp, QString pars)
     {
         this->GetNetwork()->SendNotice(CTCP_SEPARATOR + "USERINFO " + this->network->GetLocalUserInfo()->GetRealname() + CTCP_SEPARATOR, px->GetSourceUserInfo()->GetNick());
     }
-    this->systemWindow->InsertText("Incoming CTCP for " + target + " from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("Incoming CTCP for " + target + " from " + px->GetSourceInfo() + ": " + final_text, this->getTrueTime(px));
 }
 
 void IRCSession::OnMOTD(libircclient::Parser *px)
 {
-    this->systemWindow->InsertText(ScrollbackItem(px->GetText(),ScrollbackItemType_Notice, libircclient::User("MOTD!@"), this->getTrueTime(px->GetTimestamp())));
+    this->systemWindow->InsertText(ScrollbackItem(px->GetText(),ScrollbackItemType_Notice, libircclient::User("MOTD!@"), this->getTrueTime(px)));
 }
 
 void IRCSession::OnPart(libircclient::Parser *px, libircclient::Channel *channel)
@@ -906,7 +900,7 @@ void IRCSession::OnPart(libircclient::Parser *px, libircclient::Channel *channel
     // Remove the user from scrollback's user list widget
     // we can't pass a pointer to user in a channel object here, because it was already deleted from channel
     sc->UserListChange(px->GetSourceUserInfo()->GetNick(), nullptr, UserListChange_Remove);
-    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Part, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Part, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 void IRCSession::OnSelf_KICK(libircclient::Parser *px, libircclient::Channel *channel)
@@ -916,7 +910,7 @@ void IRCSession::OnSelf_KICK(libircclient::Parser *px, libircclient::Channel *ch
 
     // Write information to channel scrollback
     Scrollback *sc = this->channels[channel->GetName().toLower()];
-    sc->InsertText("You were kicked from the channel by " + px->GetSourceUserInfo()->ToString() + ": " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("You were kicked from the channel by " + px->GetSourceUserInfo()->ToString() + ": " + px->GetText(), this->getTrueTime(px));
     // The channel is about to be deleted now, let's do something about it
     sc->SetDead(true);
     Hooks::OnNetwork_ChannelLeft(this, px, channel->GetName(), px->GetText());
@@ -936,7 +930,7 @@ void IRCSession::OnTOPIC(libircclient::Parser *px, libircclient::Channel *channe
     Scrollback *sc = this->channels[channel->GetName().toLower()];
     if (!Hooks::OnNetwork_ChannelTopic(this, sc, px, channel, px->GetText(), previous_one))
         return;
-    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Topic, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Topic, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 void IRCSession::OnTOPICWhoTime(libircclient::Parser *px, libircclient::Channel *channel)
@@ -945,14 +939,14 @@ void IRCSession::OnTOPICWhoTime(libircclient::Parser *px, libircclient::Channel 
         return;
 
     Scrollback *sc = this->channels[channel->GetName().toLower()];
-    sc->InsertText("Topic set at " + channel->GetTopicTime().toString() + " by " + channel->GetTopicUser(), this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("Topic set at " + channel->GetTopicTime().toString() + " by " + channel->GetTopicUser(), this->getTrueTime(px));
 }
 
 void IRCSession::OnNickConflict(libircclient::Parser *px)
 {
     if (px->GetParameters().size() < 2)
         return;
-    this->systemWindow->InsertText("Nick already in use: " + px->GetParameters()[1], this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("Nick already in use: " + px->GetParameters()[1], this->getTrueTime(px));
 }
 
 void IRCSession::OnQuit(libircclient::Parser *px, libircclient::Channel *channel)
@@ -961,7 +955,7 @@ void IRCSession::OnQuit(libircclient::Parser *px, libircclient::Channel *channel
         return;
     Scrollback *sc = this->channels[channel->GetName().toLower()];
     sc->UserListChange(px->GetSourceUserInfo()->GetNick(), nullptr, UserListChange_Remove);
-    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Quit, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    sc->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Quit, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 void IRCSession::OnSelfPart(libircclient::Parser *px, libircclient::Channel *channel)
@@ -971,7 +965,7 @@ void IRCSession::OnSelfPart(libircclient::Parser *px, libircclient::Channel *cha
         return;
 
     Scrollback *sc = this->channels[channel->GetName().toLower()];
-    sc->InsertText("You left this channel", this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("You left this channel", this->getTrueTime(px));
     sc->SetDead(true);
     Hooks::OnNetwork_ChannelLeft(this, px, channel->GetName(), px->GetText());
     Hooks::OnNetwork_ChannelParted(this, px, channel->GetName(), px->GetText());
@@ -983,7 +977,7 @@ void IRCSession::OnTopicInfo(libircclient::Parser *px, libircclient::Channel *ch
         return;
 
     Scrollback *sc = this->channels[channel->GetName().toLower()];
-    sc->InsertText("TOPIC for " + px->GetParameters()[1] + " is: " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("TOPIC for " + px->GetParameters()[1] + " is: " + px->GetText(), this->getTrueTime(px));
 }
 
 void IRCSession::OnEndOfNames(libircclient::Parser *px)
@@ -1014,7 +1008,7 @@ void IRCSession::OnWHO(libircclient::Parser *px, libircclient::Channel *channel,
     if (this->ignoringWho.contains(channel->GetName().toLower()))
         return;
     if (!this->retrievingWho.contains(channel->GetName().toLower()))
-        this->systemWindow->InsertText("WHO: " + px->GetParameterLine() + ": " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText("WHO: " + px->GetParameterLine() + ": " + px->GetText(), this->getTrueTime(px));
     // The user in respective channel was likely updated by libirc now
     Scrollback *scrollback = this->GetScrollbackForChannel(channel->GetName());
     if (!scrollback)
@@ -1052,7 +1046,7 @@ void IRCSession::OnMessage(libircclient::Parser *px)
         this->systemWindow->InsertText("No target for " + target + ": " + px->GetRaw());
         return;
     }
-    sx->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Message, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp()), target_group));
+    sx->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Message, px->GetSourceUserInfo(), this->getTrueTime(px), target_group));
 }
 
 void IRCSession::OnNotice(libircclient::Parser *px)
@@ -1093,7 +1087,7 @@ void IRCSession::OnNotice(libircclient::Parser *px)
         this->systemWindow->InsertText("No target for " + target + ": " + px->GetRaw());
         return;
     }
-    sx->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Notice, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp()), target_group));
+    sx->InsertText(ScrollbackItem(px->GetText(), ScrollbackItemType_Notice, px->GetSourceUserInfo(), this->getTrueTime(px), target_group));
 }
 
 void IRCSession::OnWhoEnd(libircclient::Parser *px)
@@ -1112,7 +1106,7 @@ void IRCSession::OnWhoEnd(libircclient::Parser *px)
     if (this->retrievingWho.contains(name))
         this->retrievingWho.removeOne(name);
     else if (!this->hideWHOExtras)
-        this->systemWindow->InsertText("End of WHO for " + name, this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText("End of WHO for " + name, this->getTrueTime(px));
 }
 
 void IRCSession::OnMODEInfo(libircclient::Parser *px, libircclient::Channel *channel)
@@ -1124,7 +1118,7 @@ void IRCSession::OnMODEInfo(libircclient::Parser *px, libircclient::Channel *cha
         return;
 
     Scrollback *sc = this->channels[lx[1].toLower()];
-    sc->InsertText("MODE for " + channel->GetName() + " is: " + lx[2], this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("MODE for " + channel->GetName() + " is: " + lx[2], this->getTrueTime(px));
 }
 
 void IRCSession::OnMODETIME(libircclient::Parser *px)
@@ -1136,7 +1130,7 @@ void IRCSession::OnMODETIME(libircclient::Parser *px)
         return;
 
     Scrollback *sc = this->channels[lx[1].toLower()];
-    sc->InsertText("Channel was created at " + QDateTime::fromTime_t(lx[2].toUInt()).toString(), this->getTrueTime(px->GetTimestamp()));
+    sc->InsertText("Channel was created at " + QDateTime::fromTime_t(lx[2].toUInt()).toString(), this->getTrueTime(px));
 }
 
 void IRCSession::ResyncUL(QString channel_name)
@@ -1187,7 +1181,7 @@ void IRCSession::OnMODE(libircclient::Parser *px)
         QString mode = px->GetText();
         if (mode.isEmpty() && px->GetParameters().count() >= 2)
             mode = px->GetParameters()[1];
-        this->systemWindow->InsertText(px->GetSourceInfo() + " set your mode " + mode, this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText(px->GetSourceInfo() + " set your mode " + mode, this->getTrueTime(px));
     }
 }
 
@@ -1219,7 +1213,7 @@ void IRCSession::OnChannelMODE(libircclient::Parser *px, libircclient::Channel *
         mode_string += mp + " ";
     mode_string = mode_string.trimmed();
 
-    sx->InsertText(ScrollbackItem(mode_string, ScrollbackItemType_Mode, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    sx->InsertText(ScrollbackItem(mode_string, ScrollbackItemType_Mode, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 void IRCSession::OnUMODE(libircclient::Parser *px, libircclient::Channel *channel, libircclient::User *user)
@@ -1285,7 +1279,7 @@ void IRCSession::OnEndOfExcepts(libircclient::Parser *px)
 void IRCSession::OnGeneric(libircclient::Parser *px)
 {
     if (!this->IgnoredNums.contains(px->GetNumeric()))
-        this->systemWindow->InsertText(px->GetRaw(), this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText(px->GetRaw(), this->getTrueTime(px));
     Hooks::OnNetwork_Generic(this, px);
 }
 
@@ -1306,7 +1300,7 @@ void IRCSession::OnINVITE(libircclient::Parser *px)
 
 void IRCSession::OnWhoisUser(libircclient::Parser *px, libircclient::User *user)
 {
-    QDateTime true_time = this->getTrueTime(px->GetTimestamp());
+    QDateTime true_time = this->getTrueTime(px);
     this->systemWindow->InsertText("WHOIS  === BEGINNING ===", true_time);
     this->systemWindow->InsertText("WHOIS: " + user->ToString() + " has realname: " + user->GetRealname(), true_time);
 }
@@ -1326,7 +1320,7 @@ void IRCSession::OnWhoisIdle(libircclient::Parser *px, unsigned int seconds_idle
         connected_string = QString::number(days) + " days ";
     connected_string += Generic::DoubleDigit(hours) + ":" + Generic::DoubleDigit(minutes) + ":" + Generic::DoubleDigit(seconds);
     this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is idle " + idle_string + ". "\
-                                   "Online since " + signon_time.toString() + " " + connected_string, this->getTrueTime(px->GetTimestamp()));
+                                   "Online since " + signon_time.toString() + " " + connected_string, this->getTrueTime(px));
 }
 
 void IRCSession::OnWhoisOperator(libircclient::Parser *px)
@@ -1343,27 +1337,27 @@ void IRCSession::OnWhoisChannels(libircclient::Parser *px)
 {
     if (px->GetParameters().count() < 2)
         return;
-    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is on channels: " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is on channels: " + px->GetText(), this->getTrueTime(px));
 }
 
 void IRCSession::OnWhoisHost(libircclient::Parser *px)
 {
     if (px->GetParameters().count() < 3)
         return;
-    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is connected using " + px->GetParameters()[2] + ": " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is connected using " + px->GetParameters()[2] + ": " + px->GetText(), this->getTrueTime(px));
 }
 
 void IRCSession::OnWhoisEnd(libircclient::Parser *px)
 {
     Q_UNUSED(px);
-    this->systemWindow->InsertText("WHOIS  === END ===", this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("WHOIS  === END ===", this->getTrueTime(px));
 }
 
 void IRCSession::OnAway(libircclient::Parser *px)
 {
     if (px->GetParameters().count() < 2)
         return;
-    this->systemWindow->InsertText(px->GetParameters()[1] + " is away: " + px->GetText(), this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText(px->GetParameters()[1] + " is away: " + px->GetText(), this->getTrueTime(px));
 }
 
 void IRCSession::OnCAP_ACK(libircclient::Parser *px)
@@ -1386,7 +1380,7 @@ void IRCSession::OnWhoisAcc(libircclient::Parser *px)
 {
     if (px->GetParameters().count() < 3)
         return;
-    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is logged in as " + px->GetParameters()[2], this->getTrueTime(px->GetTimestamp()));
+    this->systemWindow->InsertText("WHOIS: " + px->GetParameters()[1] + " is logged in as " + px->GetParameters()[2], this->getTrueTime(px));
 }
 
 void IRCSession::OnPong(libircclient::Parser *px)
@@ -1401,9 +1395,9 @@ void IRCSession::OnPong(libircclient::Parser *px)
 void IRCSession::OnSelfCHGH(libircclient::Parser *px, QString old_host, QString old_ident, QString new_host, QString new_ident)
 {
     if (old_host != new_host)
-        this->systemWindow->InsertText("Your hostname was changed from " + old_host + " to " + new_host, this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText("Your hostname was changed from " + old_host + " to " + new_host, this->getTrueTime(px));
     if (old_ident != new_ident)
-        this->systemWindow->InsertText("Your ident was changed from " + old_ident + " to " + new_ident, this->getTrueTime(px->GetTimestamp()));
+        this->systemWindow->InsertText("Your ident was changed from " + old_ident + " to " + new_ident, this->getTrueTime(px));
 }
 
 void IRCSession::OnCHGH(libircclient::Parser *px, QString old_host, QString old_ident, QString new_host, QString new_ident)
@@ -1443,7 +1437,7 @@ void IRCSession::processME(libircclient::Parser *px, QString message)
         this->systemWindow->InsertText("No target for " + target + ": " + px->GetRaw());
         return;
     }
-    sx->InsertText(ScrollbackItem(message, ScrollbackItemType_Act, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+    sx->InsertText(ScrollbackItem(message, ScrollbackItemType_Act, px->GetSourceUserInfo(), this->getTrueTime(px)));
 }
 
 void IRCSession::free()
@@ -1468,7 +1462,7 @@ void IRCSession::SetDead()
     foreach (Scrollback *sx, this->channels)
         sx->SetDead(true);
     this->systemWindow->SetDead(true);
-    this->timeSynchronized = false;
+    this->timeOffset = 0;
 }
 
 Configuration *IRCSession::GetConfiguration()
@@ -1507,7 +1501,7 @@ void IRCSession::connInternalSocketSignals()
     connect(this->network, SIGNAL(Event_Mode(libircclient::Parser*)), this, SLOT(OnMODE(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_UserAwayStatusChange(libircclient::Parser*,libircclient::Channel*,libircclient::User*)), this, SLOT(OnUserAwayStatusChange(libircclient::Parser*,libircclient::Channel*,libircclient::User*)));
     connect(this->network, SIGNAL(Event_NickCollision(libircclient::Parser*)), this, SLOT(OnNickConflict(libircclient::Parser*)));
-    connect(this->network, SIGNAL(Event_Welcome(libircclient::Parser*)), this, SLOT(OnUnknown(libircclient::Parser*)));
+    connect(this->network, SIGNAL(Event_Welcome(libircclient::Parser*)), this, SLOT(OnWelcome(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_ChannelModeChanged(libircclient::Parser*, libircclient::Channel*)), this, SLOT(OnChannelMODE(libircclient::Parser*,libircclient::Channel*)));
     connect(this->network, SIGNAL(Event_ChannelUserModeChanged(libircclient::Parser*, libircclient::Channel*, libircclient::User*)), this, SLOT(OnUMODE(libircclient::Parser*,libircclient::Channel*,libircclient::User*)));
     connect(this->network, SIGNAL(Event_MyInfo(libircclient::Parser*)), this, SLOT(OnUnknown(libircclient::Parser*)));
@@ -1633,8 +1627,18 @@ void IRCSession::OnIRCJoin(libircclient::Parser *px, libircclient::User *user, l
     }
     // Write a join message to scrollback for this channel
     Scrollback *scrollback = this->channels[channel->GetName().toLower()];
-    scrollback->InsertText(ScrollbackItem(user->ToString(), ScrollbackItemType_Join, user, this->getTrueTime(px->GetTimestamp())));
+    scrollback->InsertText(ScrollbackItem(user->ToString(), ScrollbackItemType_Join, user, this->getTrueTime(px)));
     scrollback->UserListChange(user->GetNick(), user, UserListChange_Insert);
+}
+
+void IRCSession::OnWelcome(libircclient::Parser *px)
+{
+    // Welcome message is always live, unlike other messages, which may be replayed from a history (by a bouncer for example),
+    // that means it can be used to figure out a difference between our clock and clock of the server
+    this->timeOffset = px->HasServerTime() ? px->GetTimestamp().msecsTo(QDateTime::currentDateTime()) : 0;
+    GRUMPY_DEBUG("Network " + this->network->GetNetworkName() + " (" + QString::number(this->SID) + ") time offset set to " +
+                 QString::number(this->timeOffset) + "ms", 1);
+    this->OnUnknown(px);
 }
 
 void IRCSession::OnUnknown(libircclient::Parser *px)
@@ -1654,7 +1658,7 @@ void IRCSession::OnNICK(libircclient::Parser *px, QString old_, QString new_)
             continue;
         // Get a scrollback window and write a nick change message to it
         Scrollback *scrollback = this->channels[channel->GetName().toLower()];
-        scrollback->InsertText(ScrollbackItem(new_, ScrollbackItemType_Nick, px->GetSourceUserInfo(), this->getTrueTime(px->GetTimestamp())));
+        scrollback->InsertText(ScrollbackItem(new_, ScrollbackItemType_Nick, px->GetSourceUserInfo(), this->getTrueTime(px)));
         scrollback->UserListChange(old_, channel->GetUser(new_), UserListChange_Alter);
     }
 }

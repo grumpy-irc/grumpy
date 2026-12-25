@@ -156,6 +156,7 @@ namespace GrumpyIRC
             virtual void OnFailure(QString reason, int code);
             virtual void OnIRCJoin(libircclient::Parser *px, libircclient::User *user, libircclient::Channel *channel);
             virtual void OnUnknown(libircclient::Parser *px);
+            virtual void OnWelcome(libircclient::Parser *px);
             virtual void OnNICK(libircclient::Parser *px, QString old_, QString new_);
             virtual void OnIRCSelfJoin(libircclient::Channel *channel);
             virtual void OnIRCSelfNICK(libircclient::Parser *px, QString previous, QString nick);
@@ -224,8 +225,9 @@ namespace GrumpyIRC
             virtual void _gs_ResyncNickChange(QString new_, QString old_);
             virtual void rmScrollback(Scrollback *scrollback);
             virtual void SyncWindows(QHash<QString, QVariant> scrollbacks, QHash<QString, Scrollback*> *hash);
-            //! Returns true time of message based on server time offset, works only with servers that support server-time
-            QDateTime getTrueTime(const QDateTime& server_time);
+            //! Returns true time of message in local time zone, based on server time and difference between our and server clock
+            //! if server doesn't support server-time, this is a time when the message was received
+            QDateTime getTrueTime(libircclient::Parser *px);
             //! Sessions have unique ID that distinct them from sessions made to same irc network
             unsigned int SID;
             unsigned int _port;
@@ -265,7 +267,7 @@ namespace GrumpyIRC
             libircclient::Network *network;
             QHash<QString, Scrollback*> users;
             Scrollback *systemWindow;
-            bool timeSynchronized = false;
+            //! Difference between our clock and clock of the server in ms, only known for servers that support server-time
             qint64 timeOffset = 0;
             QList<long long> pingHistory;
         private:
