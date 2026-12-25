@@ -45,6 +45,7 @@ namespace GrumpyIRC
             void SetName(const QString &text);
             void SetNick(const QString &text);
             void SetIdent(const QString &text);
+            void SetPassword(const QString &text);
             void SetSSL(bool is_ssl);
             void SetPort(unsigned int port);
         protected:

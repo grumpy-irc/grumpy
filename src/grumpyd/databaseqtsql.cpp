@@ -188,6 +188,7 @@ void DatabaseQtSQL::LoadSessions()
         session->SetHostname(networks.value(3).toString());
         session->SetIdent(networks.value(7).toString());
         session->SetNick(networks.value(6).toString());
+        session->SetPassword(networks.value(9).toString());
         session->SetSSL(Generic::Int2Bool(networks.value(5).toInt()));
         session->SetPort(networks.value(4).toInt());
         session->SetName(networks.value(11).toString());

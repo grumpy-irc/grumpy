@@ -40,6 +40,7 @@ SyncableIRCSession *SyncableIRCSession::Open(Scrollback *system_window, libirc::
     libircclient::Network *nx = new libircclient::Network(server, server.GetHost());
     nx->SetDefaultIdent(owner->GetConfiguration()->GetValueAsString("ident", DEFAULT_IDENT));
     nx->SetDefaultUsername(owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat"));
+    sx->SetPassword(server.GetPassword());
     sx->Connect(nx);
     Grumpyd::GetBackend()->StoreNetwork(sx);
     return sx;
@@ -236,6 +237,11 @@ void SyncableIRCSession::SetNick(const QString& text)
 void SyncableIRCSession::SetIdent(const QString& text)
 {
     this->_ident = text;
+}
+
+void SyncableIRCSession::SetPassword(const QString& text)
+{
+    this->_password = text;
 }
 
 void GrumpyIRC::SyncableIRCSession::SetLastNID(unsigned int nid)

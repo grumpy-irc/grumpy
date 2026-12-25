@@ -60,6 +60,7 @@ IRCSession *IRCSession::Open(Scrollback *system_window, libirc::ServerAddress &s
         nx->SetDefaultIdent(ident);
     if (!username.isEmpty())
         nx->SetDefaultUsername(username);
+    sx->_password = server.GetPassword();
     sx->Connect(nx);
     return sx;
 }
@@ -223,7 +224,9 @@ void IRCSession::Connect(libircclient::Network *Network)
     this->connectedOn = QDateTime::currentDateTime();
     this->systemWindow->InsertText("Connecting to " + Network->GetServerAddress() + ":" + QString::number(Network->GetPort()));
     this->_hostname = Network->GetServerAddress();
-    this->_name = _hostname;
+    this->_name = Network->GetNetworkName();
+    if (this->_name.isEmpty())
+        this->_name = this->_hostname;
     this->_ssl = Network->IsSSL();
     this->_port = Network->GetPort();
     this->_nick = Network->GetNick();
