@@ -229,6 +229,7 @@ namespace GrumpyIRC
             void OnTimeout();
             void OnConnected();
             void OnError(const QString &reason, int num);
+            void OnSocketError(QAbstractSocket::SocketError er);
             void OnIncomingCommand(gp_command_t text, const QHash<QString, QVariant> &parameters);
 
         private:

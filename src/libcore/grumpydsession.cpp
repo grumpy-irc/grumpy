@@ -10,6 +10,7 @@
 
 // Copyright (c) Petr Bena 2015 - 2019
 
+#include "../libirc/libircclient/generic.h"
 #include "../libirc/libircclient/network.h"
 #include "../libirc/libircclient/user.h"
 #include "../libirc/libircclient/channel.h"
@@ -494,6 +495,7 @@ void GrumpydSession::Connect()
     connect(this->gp, SIGNAL(Event_Disconnected()), this, SLOT(OnDisconnect()));
     connect(this->gp, SIGNAL(Event_IncomingCommand(gp_command_t, QHash<QString, QVariant>)), this, SLOT(OnIncomingCommand(gp_command_t, QHash<QString, QVariant>)));
     connect(this->gp, SIGNAL(Event_ConnectionFailed(QString,int)), this, SLOT(OnError(QString,int)));
+    connect(this->gp, SIGNAL(Event_SocketError(QAbstractSocket::SocketError)), this, SLOT(OnSocketError(QAbstractSocket::SocketError)));
     connect(this->gp, SIGNAL(Event_SslHandshakeFailure(QList<QSslError>, bool*)), this, SLOT(OnSslHandshakeFailure(QList<QSslError>, bool*)));
     this->gp->SetCompression(6);
     this->systemWindow->SetDead(false);
@@ -674,6 +676,11 @@ void GrumpydSession::OnConnected()
 void GrumpydSession::OnError(const QString &reason, int num)
 {
     this->closeError(reason);
+}
+
+void GrumpydSession::OnSocketError(QAbstractSocket::SocketError er)
+{
+    this->closeError(libircclient::Generic::ErrorCode2String(er));
 }
 
 void GrumpydSession::OnIncomingCommand(gp_command_t text, const QHash<QString, QVariant> &parameters)
