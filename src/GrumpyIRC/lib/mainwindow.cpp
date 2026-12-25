@@ -121,6 +121,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.regsearch",           (SC_Callback)SystemCmds::RegSearch));
     CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.close",               (SC_Callback)SystemCmds::Close));
     CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.reconnect",           (SC_Callback)SystemCmds::Reconnect));
+    CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.trust_certificate",   (SC_Callback)SystemCmds::TrustCertificate));
     CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.disconnect",          (SC_Callback)SystemCmds::Disconnect));
 #ifdef GRUMPY_PROFILER
     CoreWrapper::GrumpyCore->GetCommandProcessor()->RegisterCommand(new SystemCommand("grumpy.profiler",            (SC_Callback)SystemCmds::Profiler));

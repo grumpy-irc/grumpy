@@ -178,6 +178,7 @@ namespace GrumpyIRC
             void RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete) override;
             void ResyncPB(Scrollback *scrollback);
             void ResyncSingleItemPB(Scrollback *scrollback, const QString &name);
+            void TrustCertificate(Scrollback *scrollback, const QString &fingerprint) override;
             void RequestPart(Scrollback *scrollback) override;
             void Query(Scrollback *scrollback, QString target, QString message) override;
             void RequestBL(Scrollback *scrollback, scrollback_id_t from, unsigned int size);

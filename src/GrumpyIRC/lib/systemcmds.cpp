@@ -22,6 +22,7 @@
 #include <libirc/libircclient/network.h>
 #include <libirc/libirc/serveraddress.h>
 #include <libgp/gp.h>
+#include <libcore/certificatetrust.h>
 #include <libcore/core.h>
 #include <libcore/configuration.h>
 #include <libcore/grep.h>
@@ -760,6 +761,25 @@ int SystemCmds::Reconnect(SystemCommand *command, CommandArgs command_args)
     (void)command;
     ScrollbackFrame *sx = MainWindow::Main->GetCurrentScrollbackFrame();
     sx->Reconnect();
+    return 0;
+}
+
+int SystemCmds::TrustCertificate(SystemCommand *command, CommandArgs command_args)
+{
+    Q_UNUSED(command);
+    const QString fingerprint = CertificateTrust::NormalizeFingerprint(command_args.ParameterLine);
+    if (fingerprint.isEmpty())
+    {
+        GRUMPY_ERROR(QObject::tr("You need to provide SHA-256 fingerprint of the certificate, it's displayed when connection is refused"));
+        return 1;
+    }
+    Scrollback *sx = MainWindow::Main->GetCurrentScrollbackFrame()->GetScrollback();
+    if (!sx->GetSession())
+    {
+        GRUMPY_ERROR(QObject::tr("You can only use this command in a server window"));
+        return 1;
+    }
+    sx->GetSession()->TrustCertificate(sx, fingerprint);
     return 0;
 }
 

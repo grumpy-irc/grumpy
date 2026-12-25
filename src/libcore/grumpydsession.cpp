@@ -14,6 +14,7 @@
 #include "../libirc/libircclient/user.h"
 #include "../libirc/libircclient/channel.h"
 #include "core.h"
+#include "certificatetrust.h"
 #include "configuration.h"
 #include "eventhandler.h"
 #include "grumpydsession.h"
@@ -442,6 +443,35 @@ void GrumpydSession::RequestReconnect(Scrollback *scrollback)
     this->SendProtocolCommand(GP_CMD_RECONNECT, hash);
 }
 
+void GrumpydSession::TrustCertificate(Scrollback *scrollback, const QString &fingerprint)
+{
+    if (scrollback == this->systemWindow)
+    {
+        // Certificate of grumpyd itself
+        Configuration *configuration = Core::GrumpyCore->GetConfiguration();
+        configuration->SetValue(CertificateTrust::GetConfigurationKey(this->hostname, static_cast<unsigned int>(this->port)), fingerprint);
+        configuration->Save();
+        this->systemWindow->InsertText("Certificate " + fingerprint + " is now trusted for " + this->hostname + ":" + QString::number(this->port));
+        this->RequestReconnect(scrollback);
+        return;
+    }
+
+    IRCSession *ircs = this->GetSessionFromWindow(scrollback);
+    if (!ircs || !this->IsConnected())
+        return;
+
+    // Certificate of IRC server is verified by grumpyd, so it must be stored in configuration of user there
+    const QString key = CertificateTrust::GetConfigurationKey(ircs->GetHostname(), ircs->GetPort());
+    this->Preferences.insert(key, fingerprint);
+    QHash<QString, QVariant> options;
+    options.insert(key, fingerprint);
+    QHash<QString, QVariant> parameters;
+    parameters.insert("set", options);
+    this->SendProtocolCommand(GP_CMD_OPTIONS, parameters);
+    if (!ircs->IsConnected())
+        this->RequestReconnect(scrollback);
+}
+
 IRCSession *GrumpydSession::GetSessionFromWindow(Scrollback *scrollback)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
@@ -613,9 +643,14 @@ QList<QString> GrumpydSession::GetRoles()
 
 void GrumpydSession::OnSslHandshakeFailure(QList<QSslError> errors, bool *ok)
 {
-    foreach(QSslError x, errors)
-        GRUMPY_ERROR("SSL warning: " + x.errorString());
-    *ok = true;
+    Configuration *configuration = Core::GrumpyCore->GetConfiguration();
+    const unsigned int server_port = static_cast<unsigned int>(this->port);
+    const QSslCertificate certificate = this->gp->GetPeerCertificate();
+    *ok = CertificateTrust::IsTrusted(configuration, this->hostname, server_port, certificate);
+    if (*ok)
+        return;
+    foreach (const QString &line, CertificateTrust::GetErrorMessage(configuration, this->hostname, server_port, certificate, errors))
+        this->systemWindow->InsertText(line, ScrollbackItemType_SystemError);
 }
 
 void GrumpydSession::OnDisconnect()

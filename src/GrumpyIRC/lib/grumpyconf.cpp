@@ -14,6 +14,7 @@
 #include "grumpyeventhandler.h"
 #include "skin.h"
 #include "grumpyconf.h"
+#include <libcore/certificatetrust.h>
 #include <libcore/generic.h>
 #include <libcore/highlighter.h>
 #include <libcore/configuration.h>
@@ -252,12 +253,13 @@ float GrumpyConf::GetTransparency()
 
 void GrumpyConf::SetIgnoreSSLProblems(bool set)
 {
-    GCFG->SetValue("ignore_ssl", set);
+    GCFG->SetValue(GRUMPY_CFG_SSL_IGNORE_ERRORS, set);
 }
 
 bool GrumpyConf::GetIgnoreSSLProblems()
 {
-    return GCFG->GetValueAsBool("ignore_ssl", true);
+    // Previous versions used "ignore_ssl", which was never respected and it was stored as true by default, so we can't use its value
+    return GCFG->GetValueAsBool(GRUMPY_CFG_SSL_IGNORE_ERRORS, false);
 }
 
 void GrumpyConf::SetDefaultAwayReason(const QString &reason)

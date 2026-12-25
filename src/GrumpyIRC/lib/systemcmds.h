@@ -54,6 +54,7 @@ namespace GrumpyIRC
         int Profiler(SystemCommand *command, CommandArgs command_args);
         int Disconnect(SystemCommand *command, CommandArgs command_args);
         int Reconnect(SystemCommand *command, CommandArgs command_args);
+        int TrustCertificate(SystemCommand *command, CommandArgs command_args);
         int Close(SystemCommand *command, CommandArgs command_args);
     }
 }

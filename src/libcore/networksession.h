@@ -63,6 +63,9 @@ namespace GrumpyIRC
             virtual void RetrieveChannelBanList(Scrollback *scrollback, QString channel_name)=0;
             virtual void RequestReconnect(Scrollback *scrollback)=0;
             virtual void RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete)=0;
+            //! Permanently trust the certificate with this SHA-256 fingerprint for server that belongs to this scrollback, even if
+            //! it can't be verified, and reconnect if the server is disconnected
+            virtual void TrustCertificate(Scrollback *scrollback, const QString &fingerprint)=0;
             virtual void SetAway(QString reason);
             virtual void UnsetAway();
             //! Request the selected scrollback to be removed from scrollback tree

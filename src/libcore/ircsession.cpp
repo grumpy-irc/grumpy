@@ -11,6 +11,7 @@
 // Copyright (c) Petr Bena 2015 - 2019
 
 #include "core.h"
+#include "certificatetrust.h"
 #include "configuration.h"
 #include "ircsession.h"
 #include "eventhandler.h"
@@ -548,6 +549,15 @@ void IRCSession::RequestReconnect(Scrollback *scrollback)
     foreach (Scrollback *s, this->GetUserScrollbacks())
         s->SetDead(false);
     this->network->Reconnect();
+}
+
+void IRCSession::TrustCertificate(Scrollback *scrollback, const QString &fingerprint)
+{
+    Configuration *configuration = this->GetConfiguration();
+    configuration->SetValue(CertificateTrust::GetConfigurationKey(this->_hostname, this->_port), fingerprint);
+    configuration->Save();
+    this->systemWindow->InsertText("Certificate " + fingerprint + " is now trusted for " + this->_hostname + ":" + QString::number(this->_port));
+    this->RequestReconnect(scrollback);
 }
 
 void IRCSession::Query(Scrollback *scrollback, QString target, QString message)
@@ -1470,6 +1480,7 @@ void IRCSession::connInternalSocketSignals()
 {
     connect(this->network, SIGNAL(Event_RawOutgoing(QByteArray)), this, SLOT(OnOutgoingRawMessage(QByteArray)));
     connect(this->network, SIGNAL(Event_ConnectionFailure(QAbstractSocket::SocketError)), this, SLOT(OnConnectionFail(QAbstractSocket::SocketError)));
+    connect(this->network, SIGNAL(Event_SSLFailure(QList<QSslError>,bool*)), this, SLOT(OnSSLFailure(QList<QSslError>,bool*)));
     connect(this->network, SIGNAL(Event_MOTD(libircclient::Parser*)), this, SLOT(OnMOTD(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_RawIncoming(QByteArray)), this, SLOT(OnIncomingRawMessage(QByteArray)));
     connect(this->network, SIGNAL(Event_Unknown(libircclient::Parser*)), this, SLOT(OnUnknown(libircclient::Parser*)));
@@ -1584,6 +1595,16 @@ void IRCSession::OnConnectionFail(QAbstractSocket::SocketError er)
 {
     this->systemWindow->InsertText("Connection failed: " + libircclient::Generic::ErrorCode2String(er), ScrollbackItemType_SystemError);
     this->SetDead();
+}
+
+void IRCSession::OnSSLFailure(QList<QSslError> errors, bool *fail)
+{
+    const QSslCertificate certificate = this->network->GetPeerCertificate();
+    *fail = !CertificateTrust::IsTrusted(this->GetConfiguration(), this->_hostname, this->_port, certificate);
+    if (!*fail)
+        return;
+    foreach (const QString &line, CertificateTrust::GetErrorMessage(this->GetConfiguration(), this->_hostname, this->_port, certificate, errors))
+        this->systemWindow->InsertText(line, ScrollbackItemType_SystemError);
 }
 
 void IRCSession::OnDisconnect()

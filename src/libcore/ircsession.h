@@ -102,6 +102,7 @@ namespace GrumpyIRC
             void Query(Scrollback *scrollback, QString target, QString message) override;
             libircclient::Channel *GetChannel(Scrollback *scrollback) override;
             void RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete) override;
+            void TrustCertificate(Scrollback *scrollback, const QString &fingerprint) override;
             void RequestPart(Scrollback *scrollback) override;
             libircclient::User *GetSelfNetworkID(Scrollback *scrollback) override;
             //! Used mostly only for synchronization with grumpyd
@@ -149,6 +150,7 @@ namespace GrumpyIRC
             virtual void OnOutgoingRawMessage(QByteArray message);
             virtual void OnIncomingRawMessage(QByteArray message);
             virtual void OnConnectionFail(QAbstractSocket::SocketError er);
+            virtual void OnSSLFailure(QList<QSslError> errors, bool *fail);
             virtual void OnDisconnect();
             virtual void OnMessage(libircclient::Parser *px);
             virtual void OnFailure(QString reason, int code);
