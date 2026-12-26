@@ -399,6 +399,14 @@ int SystemCmds::JOIN(SystemCommand *command, CommandArgs command_args)
     return 0;
 }
 
+static bool isChannelName(Scrollback *scrollback, const QString &name)
+{
+    libircclient::Network *network = scrollback->GetSession()->GetNetwork(scrollback);
+    if (!network)
+        return name.startsWith('#');
+    return network->IsChannel(name);
+}
+
 int SystemCmds::KICK(SystemCommand *command, CommandArgs command_args)
 {
     (void)command;
@@ -414,13 +422,13 @@ int SystemCmds::KICK(SystemCommand *command, CommandArgs command_args)
         GRUMPY_ERROR("You can only use this command in a connected server window");
         return 0;
     }
-    if (!command_args.Parameters[0].startsWith('#') && sx->GetType() != ScrollbackType_Channel)
+    if (!isChannelName(sx, command_args.Parameters[0]) && sx->GetType() != ScrollbackType_Channel)
     {
         GRUMPY_ERROR("This is not a channel window!!");
         return 0;
     }
     QString channel_name;
-    if (command_args.Parameters[0].startsWith('#'))
+    if (isChannelName(sx, command_args.Parameters[0]))
     {
         channel_name = command_args.Parameters[0];
         command_args.Parameters.removeAt(0);
@@ -531,7 +539,7 @@ int SystemCmds::KickBan(SystemCommand *command, CommandArgs command_args)
         GRUMPY_ERROR("You can only use this command in a connected server window");
         return 2;
     }
-    if (!command_args.Parameters[0].startsWith('#') && sx->GetType() != ScrollbackType_Channel)
+    if (!isChannelName(sx, command_args.Parameters[0]) && sx->GetType() != ScrollbackType_Channel)
     {
         GRUMPY_ERROR("This is not a channel window!!");
         return 4;
@@ -558,13 +566,13 @@ int SystemCmds::Ban(SystemCommand *command, CommandArgs command_args)
         GRUMPY_ERROR("You can only use this command in a connected server window");
         return 1;
     }
-    if (!command_args.Parameters[0].startsWith('#') && sx->GetType() != ScrollbackType_Channel)
+    if (!isChannelName(sx, command_args.Parameters[0]) && sx->GetType() != ScrollbackType_Channel)
     {
         GRUMPY_ERROR("This is not a channel window!!");
         return 3;
     }
     QString channel_name, target;
-    if (command_args.Parameters[0].startsWith('#'))
+    if (isChannelName(sx, command_args.Parameters[0]))
     {
         channel_name = command_args.Parameters[0];
         command_args.Parameters.removeAt(0);

@@ -46,7 +46,6 @@ namespace GrumpyIRC
             //! it performs faster
             virtual QString getSimilar(QList<QString> words, QString hint = "");
             virtual AutocompletionInformation processList(QList<QString> list_of_words_cmp, bool *success, bool case_sensitive, QString word, int start, QString full_text);
-            char channelPrefix;
             QList<QChar> WordSeparators;
     };
 }

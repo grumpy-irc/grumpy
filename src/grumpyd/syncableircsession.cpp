@@ -560,6 +560,7 @@ void SyncableIRCSession::OnServer_ISUPPORT(libircclient::Parser *px)
     QHash<QString, QVariant> hash;
     hash.insert("_capabilitiesSubscribed", Generic::QStringListToQVariantList(this->GetNetwork()->GetSubscribedCaps()));
     hash.insert("_capabilitiesSupported", Generic::QStringListToQVariantList(this->GetNetwork()->GetSupportedCaps()));
+    hash.insert("channelPrefixes", serializeList(this->GetNetwork()->GetChannelPrefixes()));
     hash.insert("CModes", serializeList(this->GetNetwork()->GetCModes()));
     hash.insert("CCModes", serializeList(this->GetNetwork()->GetCCModes()));
     hash.insert("CUModes", serializeList(this->GetNetwork()->GetCUModes()));

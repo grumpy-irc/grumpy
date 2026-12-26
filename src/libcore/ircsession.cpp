@@ -1031,7 +1031,8 @@ void IRCSession::OnMessage(libircclient::Parser *px)
         // target is a most likely a channel, but due to https://tools.ietf.org/html/draft-hardy-irc-isupport-00#section-4.18 we have to check if channel name
         // is not prefixed with status mode (+ or @ etc.)
         char first_char_channel_name = target[0].toLatin1();
-        if (this->GetNetwork()->GetSTATUSMSGModes().contains(first_char_channel_name))
+        // the rest must be a name of channel, because some networks have channels that start with +
+        if (this->GetNetwork()->GetSTATUSMSGModes().contains(first_char_channel_name) && this->GetNetwork()->IsChannel(target.mid(1)))
         {
             // Yes, this is a special message directed only to certain user group that current user is a member of
             target_group = first_char_channel_name;
@@ -1072,7 +1073,8 @@ void IRCSession::OnNotice(libircclient::Parser *px)
         // target is a most likely a channel, but due to https://tools.ietf.org/html/draft-hardy-irc-isupport-00#section-4.18 we have to check if channel name
         // is not prefixed with status mode (+ or @ etc.)
         char first_char_channel_name = target[0].toLatin1();
-        if (this->GetNetwork()->GetSTATUSMSGModes().contains(first_char_channel_name))
+        // the rest must be a name of channel, because some networks have channels that start with +
+        if (this->GetNetwork()->GetSTATUSMSGModes().contains(first_char_channel_name) && this->GetNetwork()->IsChannel(target.mid(1)))
         {
             // Yes, this is a special message directed only to certain user group that current user is a member of
             target_group = first_char_channel_name;

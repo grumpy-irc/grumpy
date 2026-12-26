@@ -153,8 +153,9 @@ bool ScrollbackList_Node::lowerThan(const QStandardItem &other) const
     if (node->IsSystem != this->IsSystem)
         return this->IsSystem;
 
-    bool other_ic = other.text().startsWith('#');
-    bool this_ic = this->text().startsWith('#');
+    // Type of windows that belong to grumpyd isn't known yet when they are being created, so check the name as well
+    bool other_ic = other.text().startsWith('#') || node->scrollback->IsChannel();
+    bool this_ic = this->text().startsWith('#') || this->scrollback->IsChannel();
 
     // Channels go first
     if (other_ic && !this_ic)

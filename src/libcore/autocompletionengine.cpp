@@ -18,7 +18,6 @@ using namespace GrumpyIRC;
 
 AutocompletionEngine::AutocompletionEngine()
 {
-    this->channelPrefix = '#';
     this->WordSeparators << ' ';
 }
 
@@ -63,7 +62,7 @@ AutocompletionInformation AutocompletionEngine::Execute(AutocompletionInformatio
             return results;
     }
     // Now let's try channels
-    if (!word.isEmpty() && word.startsWith(this->channelPrefix))
+    if (!word.isEmpty())
     {
         results = this->processList(channels, &successful, true, word, start, input.FullText);
         if (successful)

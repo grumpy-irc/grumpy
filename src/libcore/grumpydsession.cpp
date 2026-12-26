@@ -938,6 +938,7 @@ void GrumpydSession::processNetworkResync(const QHash<QString, QVariant> &hash)
     nt->SetCUModes(resynced_network.GetCUModes());
     nt->SetCCModes(resynced_network.GetCCModes());
     nt->SetChannelUserPrefixes(resynced_network.GetChannelUserPrefixes());
+    nt->SetChannelPrefixes(resynced_network.GetChannelPrefixes());
     nt->SetCModes(resynced_network.GetCModes());
     nt->SetCPModes(resynced_network.GetCPModes());
     nt->SetCRModes(resynced_network.GetCRModes());
