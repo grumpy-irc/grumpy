@@ -625,7 +625,7 @@ void IRCSession::RetrieveChannelExceptionList(Scrollback *scrollback, const QStr
         return;
 
     QString ln = channel_name.toLower();
-    this->ignoringBans.append(ln);
+    this->ignoringExceptions.append(ln);
     this->GetNetwork()->TransferRaw("MODE " + channel_name + " +e", libircclient::Priority_Low);
 }
 
@@ -636,7 +636,7 @@ void IRCSession::RetrieveChannelInviteList(Scrollback *scrollback, const QString
         return;
 
     QString ln = channel_name.toLower();
-    this->ignoringBans.append(ln);
+    this->ignoringInvites.append(ln);
     this->GetNetwork()->TransferRaw("MODE " + channel_name + " +I", libircclient::Priority_Low);
 }
 
@@ -1235,7 +1235,10 @@ void IRCSession::OnPMODE(libircclient::Parser *px, char mode)
     if (px->GetParameters().size() < 2)
         return;
     QString channel = px->GetParameters()[1].toLower();
-    if (this->ignoringBans.contains(channel))
+    // Don't show lists that were requested automatically
+    if ((mode == 'b' && this->ignoringBans.contains(channel)) ||
+        (mode == 'e' && this->ignoringExceptions.contains(channel)) ||
+        (mode == 'I' && this->ignoringInvites.contains(channel)))
         return;
     this->OnUnknown(px);
 }
