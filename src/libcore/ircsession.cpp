@@ -1510,6 +1510,7 @@ void IRCSession::connInternalSocketSignals()
     connect(this->network, SIGNAL(Event_ISUPPORT(libircclient::Parser*)), this, SLOT(OnUnknown(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_EndOfInvites(libircclient::Parser*)), this, SLOT(OnEndOfInvites(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_EndOfBans(libircclient::Parser*)), this, SLOT(OnEndOfBans(libircclient::Parser*)));
+    connect(this->network, SIGNAL(Event_EndOfExcepts(libircclient::Parser*)), this, SLOT(OnEndOfExcepts(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_Broken(libircclient::Parser*,QString)), this, SLOT(OnError(libircclient::Parser*,QString)));
     connect(this->network, SIGNAL(Event_PMode(libircclient::Parser*,char)), this, SLOT(OnPMODE(libircclient::Parser*,char)));
     connect(this->network, SIGNAL(Event_Disconnected()), this, SLOT(OnDisconnect()));
