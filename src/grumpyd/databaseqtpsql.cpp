@@ -28,6 +28,7 @@ DatabaseQtPsql::DatabaseQtPsql()
 {
     this->db = QSqlDatabase::addDatabase("QPSQL", "grumpyd_psql");
     this->db.setHostName(CONF->GetPSQL_Host());
+    this->db.setPort(CONF->GetPSQL_Port());
     this->db.setDatabaseName(CONF->GetPSQL_Name());
     this->db.setUserName(CONF->GetPSQL_User());
     this->db.setPassword(CONF->GetPSQL_Pass());
