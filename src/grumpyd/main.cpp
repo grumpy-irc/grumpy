@@ -337,7 +337,9 @@ int main(int argc, char *argv[])
         GrumpyIRC::CoreWrapper::GrumpyCore->LoadCfg();
         GrumpyIRC::Core::GrumpyCore->GetConfiguration()->Verbosity = verbosity;
         // Save the configuration immediately so that we have the configuration file
-        CONF->SetStorage(CONF->GetStorage());
+        // Parameter --dummy is valid only for this run, it must not replace the storage that is configured
+        if (!CONF->StorageDummy)
+            CONF->SetStorage(CONF->GetStorage());
         CONF->SetDatafilePath(CONF->GetDatafilePath());
         CONF->SetCertFilePath(CONF->GetCertFilePath());
         CONF->SetScriptPath(CONF->GetScriptPath());
