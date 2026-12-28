@@ -215,6 +215,12 @@ void Session::Kick()
     this->Disconnect();
 }
 
+void Session::DropUser()
+{
+    this->Kick();
+    this->loggedUser = nullptr;
+}
+
 void Session::Shutdown()
 {
     this->TransferError(0, "Grumpyd is shutting down", 0);

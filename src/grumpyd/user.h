@@ -97,6 +97,8 @@ namespace GrumpyIRC
 
         private:
             static user_id_t LastID;
+            //! Close all sessions of this user and delete everything that has a pointer to it, used before the user is deleted
+            void closeEverything();
             QHash<scrollback_id_t, VirtualScrollback*> scrollbacks;
             user_id_t id;
             Role *role;

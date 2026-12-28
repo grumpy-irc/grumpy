@@ -81,6 +81,8 @@ bool User::RemoveUser(user_id_t id)
         return false;
 
     User::UserInfo.removeAll(user);
+    // This must be done before the user is removed from database, because IRC sessions can store something there while closing
+    user->closeEverything();
     Grumpyd::GetBackend()->RemoveUser(user);
     GRUMPY_LOG("Deleted user: " + user->GetName());
     delete user;
@@ -186,6 +188,30 @@ void User::Shutdown()
         session->Shutdown();
 
     this->DisconnectAllIRCSessions();
+}
+
+void User::closeEverything()
+{
+    // Clear the lists first, so that nothing is sent to these sessions anymore
+    QList<Session*> gp = this->sessions_gp;
+    this->sessions_gp.clear();
+    // These are deleted later, when their threads finish
+    foreach (Session *session, gp)
+        session->DropUser();
+
+    QList<SyncableIRCSession*> irc = this->sessions;
+    this->sessions.clear();
+    foreach (SyncableIRCSession *session, irc)
+    {
+        session->RequestDisconnect(nullptr, this->conf->GetValueAsString("quit_message"), false);
+        delete session;
+    }
+
+    // IRC sessions don't own their windows
+    QList<VirtualScrollback*> windows = this->scrollbacks.values();
+    this->scrollbacks.clear();
+    foreach (VirtualScrollback *scrollback, windows)
+        delete scrollback;
 }
 
 void User::DisconnectAllGrumpySessions()

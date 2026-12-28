@@ -58,6 +58,8 @@ namespace GrumpyIRC
             void TransferError(gp_command_t source, const QString& description, int id);
             void PermissionDeny(gp_command_t source);
             void Kick();
+            //! Kick this session and forget the user, because it's going to be deleted
+            void DropUser();
             void Shutdown();
             void Disconnect();
             bool IsRunning;
