@@ -169,7 +169,6 @@ void VirtualScrollback::Close()
 {
     if (!this->owner)
         throw new Exception("VirtualScrollback NULL owner", BOOST_CURRENT_FUNCTION);
-    Grumpyd::GetBackend()->RemoveScrollback(this->owner, this);
     Session *gs = this->owner->GetAnyGPSession();
     if (gs)
     {

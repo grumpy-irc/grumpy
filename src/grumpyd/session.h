@@ -80,6 +80,9 @@ namespace GrumpyIRC
             void OnAway();
 
         private:
+            void processPacket(gp_command_t text, const QHash<QString, QVariant> &parameters);
+            //! Called when a command failed with exception, details are only written to log
+            void commandFailed(gp_command_t text, const QString &message, const QString &source);
             static unsigned long lSID;
             static QList<Session*> SessionList;
             static QMutex *sessions_lock;

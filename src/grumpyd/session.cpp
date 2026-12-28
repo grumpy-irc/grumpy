@@ -15,8 +15,10 @@
 #include <QSslSocket>
 #include <QDir>
 #include <QTimer>
+#include <exception>
 #include "../libirc/libirc/serveraddress.h"
 #include "../libirc/libircclient/network.h"
+#include "../libgp/gp_exception.h"
 #include "../libcore/core.h"
 #include "../libcore/grumpydsession.h"
 #include "../libcore/eventhandler.h"
@@ -389,6 +391,11 @@ void Session::processNew(QHash<QString, QVariant> info)
     }
 
     libirc::ServerAddress server(info["server"].toHash());
+    if (!server.IsValid() || server.GetHost().isEmpty())
+    {
+        this->TransferError(GP_CMD_SERVER, "Invalid address of server", GP_ENOSERVER);
+        return;
+    }
     // Older clients don't send this
     libircclient::Encoding encoding = libircclient::Network::EncodingFromInt(info["encoding"].toInt());
     SyncableIRCSession *session = this->loggedUser->ConnectToIRCServer(server, encoding);
@@ -1015,6 +1022,40 @@ void Session::processScriptReadSource(QHash<QString, QVariant> parameters)
 
 void Session::OnCommand(gp_command_t text, QHash<QString, QVariant> parameters)
 {
+    // Exceptions must not leave this function, because it's called from a socket code in Qt, which they can't pass through,
+    // whole process would be terminated just because of a problem with one command of one client
+    try
+    {
+        this->processPacket(text, parameters);
+    } catch (GrumpyIRC::Exception *ex)
+    {
+        this->commandFailed(text, ex->GetMessage(), ex->GetSource());
+        delete ex;
+    } catch (GrumpyIRC::Exception &ex)
+    {
+        this->commandFailed(text, ex.GetMessage(), ex.GetSource());
+    } catch (libgp::GP_Exception *ex)
+    {
+        this->commandFailed(text, ex->GetMessage(), "libgp");
+        delete ex;
+    } catch (std::exception &ex)
+    {
+        this->commandFailed(text, ex.what(), "std");
+    }
+}
+
+void Session::commandFailed(gp_command_t text, const QString &message, const QString &source)
+{
+    GRUMPY_ERROR("SID " + QString::number(this->SID) + " exception while processing command " + QString::number(text) + ": " + message + " at " + source);
+    // Don't tell details to someone who didn't login
+    if (this->loggedUser)
+        this->TransferError(text, "Command failed: " + message, GP_ERROR);
+    else
+        this->TransferError(text, "Command failed", GP_ERROR);
+}
+
+void Session::processPacket(gp_command_t text, const QHash<QString, QVariant> &parameters)
+{
     switch (text)
     {
         case GP_CMD_HELLO:
@@ -1268,8 +1309,8 @@ void Session::processSetup(QHash<QString, QVariant> parameters)
     if (!Role::Roles.contains("root"))
         throw new Exception("Built-in root not found", BOOST_CURRENT_FUNCTION);
     user->SetRole(Role::Roles["root"]);
-    User::UserInfo.append(user);
     Grumpyd::GetBackend()->StoreUser(user);
+    User::UserInfo.append(user);
     CONF->Init = false;
 
     QHash<QString, QVariant> result;
@@ -1399,10 +1440,13 @@ void Session::processRemove(QHash<QString, QVariant> parameters)
             return;
         }
 
+        // Drop the network from user's db, this must be done first, because if it fails, we need to keep the network
+        Grumpyd::GetBackend()->RemoveNetwork(irc);
+        // Only dead windows can be removed and clients can change this flag
+        foreach (Scrollback *window, irc->GetScrollbacks())
+            window->SetDead(true);
         // Now remove the network
         irc->RequestRemove(scrollback);
-        // Drop the network from user's db
-        Grumpyd::GetBackend()->RemoveNetwork(irc);
         this->loggedUser->RemoveIRCSession(irc);
         delete irc;
     } else

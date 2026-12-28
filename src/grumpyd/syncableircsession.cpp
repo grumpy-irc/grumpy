@@ -32,24 +32,49 @@
 
 using namespace GrumpyIRC;
 
+//! Get rid of everything what was created for a network that we failed to open
+static void DropFailedNetwork(SyncableIRCSession *session, VirtualScrollback *window, User *owner)
+{
+    // This also closes the connection
+    delete session;
+    try
+    {
+        Grumpyd::GetBackend()->RemoveScrollback(owner, window);
+    } catch (Exception *ex)
+    {
+        GRUMPY_ERROR("Unable to remove window of a network that failed to open: " + ex->GetMessage());
+        delete ex;
+    }
+    owner->UnregisterScrollback(window);
+    delete window;
+}
+
 SyncableIRCSession *SyncableIRCSession::Open(Scrollback *system_window, libirc::ServerAddress &server, User *owner, libircclient::Encoding encoding)
 {
     if (!server.IsValid())
         throw new GrumpyIRC::Exception("Server object is not valid", BOOST_CURRENT_FUNCTION);
-    SyncableIRCSession *sx = new SyncableIRCSession(system_window, owner);
-    if (server.GetNick().isEmpty())
+    SyncableIRCSession *sx = nullptr;
+    try
     {
-        sx->usingDefaultNick = true;
-        server.SetNick(sx->getDefaultNick());
+        sx = new SyncableIRCSession(system_window, owner);
+        if (server.GetNick().isEmpty())
+        {
+            sx->usingDefaultNick = true;
+            server.SetNick(sx->getDefaultNick());
+        }
+        GRUMPY_DEBUG("User " + owner->GetName() + " is connecting to network " + server.GetHost() + " as " + server.GetNick(), 1);
+        sx->encoding = encoding;
+        libircclient::Network *nx = new libircclient::Network(server, server.GetHost(), encoding);
+        nx->SetDefaultIdent(owner->GetConfiguration()->GetValueAsString("ident", DEFAULT_IDENT));
+        nx->SetDefaultUsername(owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat"));
+        sx->SetPassword(server.GetPassword());
+        sx->Connect(nx);
+        Grumpyd::GetBackend()->StoreNetwork(sx);
+    } catch (Exception*)
+    {
+        DropFailedNetwork(sx, (VirtualScrollback*)system_window, owner);
+        throw;
     }
-    GRUMPY_DEBUG("User " + owner->GetName() + " is connecting to network " + server.GetHost() + " as " + server.GetNick(), 1);
-    sx->encoding = encoding;
-    libircclient::Network *nx = new libircclient::Network(server, server.GetHost(), encoding);
-    nx->SetDefaultIdent(owner->GetConfiguration()->GetValueAsString("ident", DEFAULT_IDENT));
-    nx->SetDefaultUsername(owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat"));
-    sx->SetPassword(server.GetPassword());
-    sx->Connect(nx);
-    Grumpyd::GetBackend()->StoreNetwork(sx);
     return sx;
 }
 
@@ -657,9 +682,15 @@ QString SyncableIRCSession::getDefaultNick() const
 
 void SyncableIRCSession::rmScrollback(Scrollback *scrollback)
 {
+    if (!this->GetScrollbacks().contains(scrollback))
+        return;
+    // This must be done first, because if it fails, we need to keep the window
+    if (scrollback->IsDead() || scrollback->GetType() == ScrollbackType_User)
+        Grumpyd::GetBackend()->RemoveScrollback(this->owner, scrollback);
     IRCSession::rmScrollback(scrollback);
-    // Update the network in database storage
-    Grumpyd::GetBackend()->UpdateNetwork(this);
+    // Update the network in database storage, unless we just removed its system window, in that case the network is being removed as well
+    if (this->systemWindow)
+        Grumpyd::GetBackend()->UpdateNetwork(this);
 }
 
 void SyncableIRCSession::resyncULRemove(libircclient::Channel *channel, QString user)

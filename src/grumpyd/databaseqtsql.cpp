@@ -624,13 +624,25 @@ void DatabaseQtSQL::RemoveScrollback(unsigned int id)
 
 void DatabaseQtSQL::RemoveScrollback(User *owner, Scrollback *sx)
 {
-    this->ClearScrollback(owner, sx);
-    QSqlQuery q(this->db);
-    q.prepare("DELETE FROM scrollbacks WHERE original_id = :original_id AND user_id = :user_id;");
-    q.bindValue(":original_id", sx->GetOriginalID());
-    q.bindValue(":user_id", owner->GetID());
-    if (!q.exec())
-        throw new Exception("Unable to remove scrollback from db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
+    // Either everything or nothing must be removed, otherwise we could end up with a window that lost its history
+    if (!this->db.transaction())
+        throw new Exception("Unable to remove scrollback from db: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+    try
+    {
+        this->ClearScrollback(owner, sx);
+        QSqlQuery q(this->db);
+        q.prepare("DELETE FROM scrollbacks WHERE original_id = :original_id AND user_id = :user_id;");
+        q.bindValue(":original_id", sx->GetOriginalID());
+        q.bindValue(":user_id", owner->GetID());
+        if (!q.exec())
+            throw new Exception("Unable to remove scrollback from db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
+        if (!this->db.commit())
+            throw new Exception("Unable to remove scrollback from db: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+    } catch (Exception*)
+    {
+        this->db.rollback();
+        throw;
+    }
 }
 
 void DatabaseQtSQL::UpdateNetwork(IRCSession *session)
@@ -681,7 +693,7 @@ void DatabaseQtSQL::StoreItem(User *owner, Scrollback *scrollback, ScrollbackIte
     {
         if (update_last_id)
             this->db.rollback();
-        throw new Exception("Unable to insert data to db: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+        throw new Exception("Unable to insert data to db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
     }
 
     if (update_last_id)
@@ -694,7 +706,7 @@ void DatabaseQtSQL::StoreItem(User *owner, Scrollback *scrollback, ScrollbackIte
         if (!update_sb.exec())
         {
             this->db.rollback();
-            throw new Exception("Unable to update scrollback last_id: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+            throw new Exception("Unable to update scrollback last_id: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
         }
     }
     if (update_last_id && !this->db.commit())

@@ -68,8 +68,9 @@ User *User::CreateUser(QString name, QString pass, Role *role)
     user_id_t id = ++User::LastID;
     User *user = new User(name, pass, id);
     user->SetRole(role);
-    User::UserInfo.append(user);
+    // If this fails, the user must not be in the list
     Grumpyd::GetBackend()->StoreUser(user);
+    User::UserInfo.append(user);
     GRUMPY_LOG("Created new user: " + name);
     return user;
 }
