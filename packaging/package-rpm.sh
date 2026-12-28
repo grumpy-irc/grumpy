@@ -76,6 +76,7 @@ if command -v rpm >/dev/null 2>&1; then
     require_pkg make
     require_pkg pkgconf-pkg-config
     require_pkg zlib-devel
+    require_pkg systemd-rpm-macros
 
     if [ "$QT_MAJOR" -eq 6 ]; then
         require_pkg qt6-qtbase-devel
@@ -139,6 +140,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  zlib-devel
+BuildRequires:  systemd-rpm-macros
 %if $QT_MAJOR == 6
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
@@ -165,6 +167,8 @@ This package contains private shared libraries used by GrumpyChat binaries.
 %package -n grumpyd
 Summary:        GrumpyChat distributed-core daemon
 Requires:       %{name}-common%{?_isa} = %{version}-%{release}
+Requires(pre):  shadow-utils
+%{?systemd_requires}
 
 %description -n grumpyd
 grumpyd is the optional distributed-core daemon for GrumpyChat.
@@ -187,6 +191,8 @@ rm -rf %{buildroot}
 DESTDIR=%{buildroot} cmake --install build
 install -Dm644 packaging/data/grumpy.desktop %{buildroot}%{_datadir}/applications/grumpy.desktop
 install -Dm644 snap/gui/icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/grumpy.png
+install -Dm644 linux/systemd/system/grumpyd.service %{buildroot}%{_unitdir}/grumpyd.service
+install -Dm644 packaging/data/grumpyd.ini %{buildroot}%{_sysconfdir}/grumpyd/grumpy.ini
 install -Dm644 README %{buildroot}%{_docdir}/%{name}/README
 install -Dm644 LICENSE.txt %{buildroot}%{_docdir}/%{name}/LICENSE.txt
 
@@ -208,8 +214,25 @@ install -Dm644 LICENSE.txt %{buildroot}%{_docdir}/%{name}/LICENSE.txt
 %post common -p /sbin/ldconfig
 %postun common -p /sbin/ldconfig
 
+%pre -n grumpyd
+getent group grumpyd > /dev/null || groupadd -r grumpyd
+getent passwd grumpyd > /dev/null || useradd -r -g grumpyd -d /var/lib/grumpyd -s /sbin/nologin -c "GrumpyChat daemon" grumpyd
+exit 0
+
+%post -n grumpyd
+%systemd_post grumpyd.service
+
+%preun -n grumpyd
+%systemd_preun grumpyd.service
+
+%postun -n grumpyd
+%systemd_postun_with_restart grumpyd.service
+
 %files -n grumpyd
 %{_bindir}/grumpyd
+%{_unitdir}/grumpyd.service
+%dir %{_sysconfdir}/grumpyd
+%config(noreplace) %{_sysconfdir}/grumpyd/grumpy.ini
 
 %changelog
 * $(date '+%a %b %d %Y') $MAINTAINER - $APP_VERSION-$RELEASE

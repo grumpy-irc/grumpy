@@ -80,6 +80,7 @@ debian/*.changes
 debian/grumpy/
 debian/grumpy-dbgsym/
 debian/grumpyd/
+debian/grumpyd.service
 debian/grumpyd-dbgsym/
 debian/grumpy-common/
 debian/grumpy-common-dbgsym/

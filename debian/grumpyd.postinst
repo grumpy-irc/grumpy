@@ -1,0 +1,11 @@
+#!/bin/sh
+
+set -e
+
+if [ "$1" = "configure" ] && ! getent passwd grumpyd > /dev/null; then
+    adduser --system --group --home /var/lib/grumpyd --no-create-home --quiet grumpyd
+fi
+
+#DEBHELPER#
+
+exit 0

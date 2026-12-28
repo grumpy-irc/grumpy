@@ -24,7 +24,7 @@ The scripts prefer Qt6 when available. Pass `--qt5` to force a Qt5 build.
 ## Fedora/RHEL Dependencies
 
 ```bash
-sudo dnf install gcc-c++ make cmake rpm-build pkgconf-pkg-config zlib-devel qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel
+sudo dnf install gcc-c++ make cmake rpm-build pkgconf-pkg-config zlib-devel systemd-rpm-macros qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel
 ```
 
 The scripts prefer Qt6 when available. Pass `--qt5` to force a Qt5 build.
@@ -50,3 +50,16 @@ packaging/package-rpm.sh --qt5
 ```
 
 Output is written to `packaging/output/`.
+
+## Running The Daemon
+
+Package `grumpyd` installs a systemd service, configuration `/etc/grumpyd/grumpy.ini` and user `grumpyd`. Data are stored
+in `/var/lib/grumpyd`. The service is not started automatically, because the first user who connects to a new daemon
+creates the admin account:
+
+```bash
+sudo systemctl enable --now grumpyd
+```
+
+SSL port is open only if there is a certificate in `/etc/grumpyd/server.crt` and a key in `/etc/grumpyd/server.key`, both
+of them must be readable by user `grumpyd`. Logs are in `journalctl -u grumpyd`.

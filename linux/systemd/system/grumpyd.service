@@ -1,9 +1,16 @@
 [Unit]
 Description=GrumpyChat Daemon - distributed IRC
+Wants=network-online.target
+After=network-online.target postgresql.service
 
 [Service]
 User=grumpyd
-ExecStart=/usr/local/bin/grumpyd -vd -c /etc/grumpy/grumpy.ini
+# Creates /var/lib/grumpyd
+StateDirectory=grumpyd
+# Don't use parameter -d here, grumpyd must stay in foreground
+ExecStart=/usr/bin/grumpyd -v -c /etc/grumpyd/grumpy.ini
+Restart=on-failure
+RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target

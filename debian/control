@@ -33,7 +33,7 @@ Description: Qt IRC client with distributed-core support
 
 Package: grumpyd
 Architecture: any
-Depends: grumpy-common (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: adduser, grumpy-common (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Description: GrumpyChat distributed-core daemon
  GrumpyChat can use a daemon as a distributed IRC core.
  .

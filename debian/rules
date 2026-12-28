@@ -39,10 +39,16 @@ override_dh_auto_install:
 	DESTDIR=$(CURDIR)/debian/tmp cmake --install debian/build
 	install -Dm644 packaging/data/grumpy.desktop debian/tmp/usr/share/applications/grumpy.desktop
 	install -Dm644 snap/gui/icon.png debian/tmp/usr/share/icons/hicolor/256x256/apps/grumpy.png
+	install -Dm644 packaging/data/grumpyd.ini debian/tmp/etc/grumpyd/grumpy.ini
+
+# Service must be started by administrator, because the first user who connects to a new daemon creates the admin account
+override_dh_installsystemd:
+	install -m644 linux/systemd/system/grumpyd.service debian/grumpyd.service
+	dh_installsystemd -pgrumpyd --no-enable --no-start
 
 override_dh_shlibdeps:
 	dh_shlibdeps -- -l$(CURDIR)/debian/grumpy-common/usr/lib -l$(CURDIR)/debian/grumpy/usr/lib
 
 override_dh_clean:
-	rm -rf debian/build
+	rm -rf debian/build debian/grumpyd.service
 	dh_clean
