@@ -209,10 +209,6 @@ void DatabaseQtSQL::LoadText()
     {
         foreach (VirtualScrollback *scrollback, user->GetScrollbacks())
         {
-            QList<QVariant> input;
-            input << QVariant(user->GetID())
-                  << QVariant(scrollback->GetOriginalID());
-            scrollback_id_t last_item = 0;
             QSqlQuery text = QSqlQuery(this->db);
             // FIXME - performance
             // We are getting last N items of scrollback, upside down and then we have to reinsert them (so we fetch them from last row to first one)
@@ -230,16 +226,11 @@ void DatabaseQtSQL::LoadText()
             if (!text.exec())
                 throw new Exception("Unable to fetch: " + text.lastError().text(), BOOST_CURRENT_FUNCTION);
 
-            // this must be long because we need something bigger than int as we convert unsigned int to signed variable
-            long item = static_cast<long>(text.size());
-            if (item > 0)
-                item--;
-            while (item >= 0)
+            // Don't use size() here, it's always -1 for databases that don't know a number of results in advance (SQLite)
+            QList<ScrollbackItem> items;
+            while (text.next())
             {
-                if (!text.seek((unsigned int)item--))
-                    throw new Exception("Unable to seek: " + text.lastError().text(), BOOST_CURRENT_FUNCTION);
-
-                last_item = text.value(1).toInt();
+                scrollback_id_t item_id = static_cast<scrollback_id_t>(text.value(1).toInt());
                 QDateTime date = QDateTime::fromMSecsSinceEpoch(text.value(4).toLongLong());
                 QString item_text = text.value(9).toString();
                 ScrollbackItemType type = static_cast<ScrollbackItemType>(text.value(5).toInt());
@@ -248,11 +239,13 @@ void DatabaseQtSQL::LoadText()
                 user.SetNick(text.value(6).toString());
                 user.SetIdent(text.value(7).toString());
                 user.SetHost(text.value(8).toString());
-                ScrollbackItem tm(item_text, type, user, date, last_item, self);
-                scrollback->ImportText(tm);
+                items.append(ScrollbackItem(item_text, type, user, date, item_id, self));
             }
 
-            scrollback->SetLastItemID(last_item);
+            // First item is the newest one, this is an ID that will be used for next item, so it must not be used yet
+            scrollback->SetLastItemID(items.isEmpty() ? 0 : items.first().GetID() + 1);
+            for (int i = items.size() - 1; i >= 0; i--)
+                scrollback->ImportText(items.at(i));
         }
     }
 }
