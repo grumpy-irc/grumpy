@@ -26,8 +26,9 @@ bool GrumpydApp::notify(QObject *receiver, QEvent *event)
     } catch (Exception *ex)
     {
         GRUMPY_ERROR("FATAL exception: " + ex->GetMessage() + " at " + ex->GetSource());
+        int code = ex->ErrorCode();
         delete ex;
-        QCoreApplication::exit(ex->ErrorCode());
+        QCoreApplication::exit(code);
     } catch (Exception &ex)
     {
         GRUMPY_ERROR("FATAL exception: " + ex.GetMessage() + " at " + ex.GetSource());
