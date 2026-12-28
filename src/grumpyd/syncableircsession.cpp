@@ -450,6 +450,9 @@ void SyncableIRCSession::OnInfo(libircclient::Parser *px)
 void SyncableIRCSession::OnEndOfNames(libircclient::Parser *px)
 {
     IRCSession::OnEndOfNames(px);
+    // This comes from a server, so it can be malformed
+    if (px->GetParameters().count() < 2)
+        return;
     libircclient::Channel *channel = this->GetNetwork()->GetChannel(px->GetParameters()[1]);
     if (!channel)
         return;
