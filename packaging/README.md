@@ -16,7 +16,7 @@ Both formats split the install into:
 ## Debian/Ubuntu Dependencies
 
 ```bash
-sudo apt-get install build-essential debhelper dpkg-dev cmake pkg-config qt6-base-dev qt6-declarative-dev qt6-multimedia-dev
+sudo apt-get install build-essential debhelper dpkg-dev cmake pkg-config zlib1g-dev qt6-base-dev qt6-declarative-dev qt6-multimedia-dev
 ```
 
 The scripts prefer Qt6 when available. Pass `--qt5` to force a Qt5 build.
@@ -24,7 +24,7 @@ The scripts prefer Qt6 when available. Pass `--qt5` to force a Qt5 build.
 ## Fedora/RHEL Dependencies
 
 ```bash
-sudo dnf install gcc-c++ make cmake rpm-build pkgconf-pkg-config qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel
+sudo dnf install gcc-c++ make cmake rpm-build pkgconf-pkg-config zlib-devel qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel
 ```
 
 The scripts prefer Qt6 when available. Pass `--qt5` to force a Qt5 build.

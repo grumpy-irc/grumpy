@@ -5,6 +5,7 @@ Maintainer: Petr Bena <petr@bena.rocks>
 Build-Depends: debhelper-compat (= 12),
  cmake,
  pkg-config,
+ zlib1g-dev,
  qt6-base-dev | qtbase5-dev,
  qt6-declarative-dev | qtdeclarative5-dev,
  qt6-multimedia-dev | qtmultimedia5-dev

@@ -42,6 +42,7 @@ jobs:
             build-essential \
             cmake \
             ninja-build \
+            zlib1g-dev \
             qtbase5-dev \
             qtdeclarative5-dev \
             qtmultimedia5-dev \
@@ -55,6 +56,7 @@ jobs:
             build-essential \
             cmake \
             ninja-build \
+            zlib1g-dev \
             qt6-base-dev \
             qt6-declarative-dev \
             qt6-multimedia-dev \

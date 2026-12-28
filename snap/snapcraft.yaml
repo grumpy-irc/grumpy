@@ -51,4 +51,5 @@ parts:
       - libx11-dev
       - qtmultimedia5-dev
       - unzip
+      - zlib1g-dev
     after: [desktop-qt5]

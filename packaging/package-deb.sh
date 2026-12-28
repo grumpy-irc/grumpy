@@ -82,6 +82,7 @@ if command -v dpkg-query >/dev/null 2>&1; then
     require_pkg dpkg-dev
     require_pkg cmake
     require_pkg pkg-config
+    require_pkg zlib1g-dev
 
     if [ "$QT_MAJOR" -eq 6 ]; then
         require_pkg qt6-base-dev

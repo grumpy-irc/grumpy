@@ -65,7 +65,7 @@ if command -v rpm >/dev/null 2>&1; then
 
     require_pkg() {
         local pkg="$1"
-        if ! rpm -q "$pkg" >/dev/null 2>&1; then
+        if ! rpm -q --whatprovides "$pkg" >/dev/null 2>&1; then
             missing+=("$pkg")
         fi
     }
@@ -75,6 +75,7 @@ if command -v rpm >/dev/null 2>&1; then
     require_pkg gcc-c++
     require_pkg make
     require_pkg pkgconf-pkg-config
+    require_pkg zlib-devel
 
     if [ "$QT_MAJOR" -eq 6 ]; then
         require_pkg qt6-qtbase-devel
@@ -137,6 +138,7 @@ BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  pkgconf-pkg-config
+BuildRequires:  zlib-devel
 %if $QT_MAJOR == 6
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel

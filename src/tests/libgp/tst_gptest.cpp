@@ -102,6 +102,8 @@ class GPTest : public QObject
         void testReceive();
         void testReceiveManyPackets();
         void testReceiveAfterClose();
+        void testCompression();
+        void testCompressionLimit();
 };
 
 void GPTest::testDecodeTypes()
@@ -256,6 +258,81 @@ void GPTest::testReceiveAfterClose()
     connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) { count++; gp.Disconnect(); });
     gp.Receive(command(1).repeated(3));
     QCOMPARE(count, 1);
+}
+
+void GPTest::testCompression()
+{
+    Hash hash;
+    hash.insert("type", GP_TYPE_SYSTEM);
+    hash.insert("cid", 1);
+    // Larger than a buffer that is used to uncompress the data and not easy to compress
+    QByteArray bytes;
+    for (int i = 0; i < 300000; i++)
+        bytes.append(static_cast<char>((i * 7919) >> (i % 11)));
+    Hash parameters;
+    parameters.insert("bytes", bytes);
+    hash.insert("parameters", parameters);
+    QByteArray data = encode(hash);
+    QByteArray wrong_size = qCompress(data);
+    wrong_size.replace(0, 4, number(1));
+
+    foreach (QByteArray compressed, QList<QByteArray>() << qCompress(data) << qCompress(data, 1) << qCompress(data, 9) << wrong_size)
+    {
+        TestGP gp;
+        QList<QByteArray> result;
+        connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash p) { result << p["bytes"].toByteArray(); });
+        gp.Receive(packet(compressed, 6) + command(1));
+        QCOMPARE(result.size(), 2);
+        QVERIFY(result[0] == bytes);
+        QCOMPARE(gp.GetBytesRcvd(), static_cast<unsigned long long>(data.size() + command(1).size() + GP_HEADER_SIZE));
+    }
+
+    QByteArray compressed = qCompress(data);
+    QByteArray damaged = compressed;
+    damaged[damaged.size() / 2] = static_cast<char>(damaged[damaged.size() / 2] ^ 0xff);
+    foreach (QByteArray broken, QList<QByteArray>() << "abcd" << "abcdefghijk" << compressed.left(5) << compressed.left(compressed.size() / 2)
+                                                    << compressed.left(compressed.size() - 1) << damaged << QByteArray(1000, 0))
+    {
+        TestGP gp;
+        int count = 0, errors = 0;
+        connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) { count++; });
+        connect(&gp, &libgp::GP::Event_ConnectionFailed, [&](QString, int) { errors++; });
+        gp.Receive(packet(broken, 6) + command(1));
+        QCOMPARE(count, 0);
+        QCOMPARE(errors, 1);
+    }
+}
+
+void GPTest::testCompressionLimit()
+{
+    Hash hash;
+    hash.insert("type", GP_TYPE_SYSTEM);
+    hash.insert("cid", 1);
+    // These bytes are never used, they only make the packet larger. Don't make it much larger than the limit, so that
+    // this test is harmless even if it fails.
+    hash.insert("x", QByteArray(11 * 1024 * 1024, 0));
+    QByteArray data = encode(hash);
+    QByteArray compressed = qCompress(data);
+    QVERIFY(compressed.size() < 100000);
+    QByteArray wrong_size = compressed;
+    wrong_size.replace(0, 4, number(100));
+    quint32 size = static_cast<quint32>(data.size());
+
+    TestGP default_limit;
+    foreach (quint32 limit, QList<quint32>() << default_limit.MaxUncompressedSize << size - 1 << size)
+    {
+        foreach (QByteArray content, QList<QByteArray>() << compressed << wrong_size)
+        {
+            TestGP gp;
+            int count = 0, errors = 0;
+            connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) { count++; });
+            connect(&gp, &libgp::GP::Event_ConnectionFailed, [&](QString, int) { errors++; });
+            gp.MaxUncompressedSize = limit;
+            gp.Receive(packet(content, 6));
+            QCOMPARE(count, limit < size ? 0 : 1);
+            QCOMPARE(errors, limit < size ? 1 : 0);
+        }
+    }
 }
 
 QTEST_GUILESS_MAIN(GPTest)

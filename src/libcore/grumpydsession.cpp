@@ -498,6 +498,8 @@ void GrumpydSession::Connect()
     connect(this->gp, SIGNAL(Event_SocketError(QAbstractSocket::SocketError)), this, SLOT(OnSocketError(QAbstractSocket::SocketError)));
     connect(this->gp, SIGNAL(Event_SslHandshakeFailure(QList<QSslError>, bool*)), this, SLOT(OnSslHandshakeFailure(QList<QSslError>, bool*)));
     this->gp->SetCompression(6);
+    // Synchronization of large networks can be bigger than the default limit, which is meant for untrusted peers
+    this->gp->MaxUncompressedSize = 256 * 1024 * 1024;
     this->systemWindow->SetDead(false);
     this->systemWindow->InsertText("Connecting to " + this->hostname + " using port " + QString::number(this->port) + " SSL: " + Generic::Bool2String(this->SSL));
     // Connect grumpy
