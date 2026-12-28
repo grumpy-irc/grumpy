@@ -14,6 +14,7 @@
 #define SYNCABLEIRCSESSION_H
 
 #include "../libirc/libircclient/mode.h"
+#include "../libirc/libircclient/network.h"
 #include "../libcore/ircsession.h"
 
 namespace GrumpyIRC
@@ -26,7 +27,8 @@ namespace GrumpyIRC
             Q_OBJECT
         public:
             static void SetLastNID(unsigned int nid);
-            static SyncableIRCSession *Open(Scrollback *system_window, libirc::ServerAddress &server, User *owner);
+            static SyncableIRCSession *Open(Scrollback *system_window, libirc::ServerAddress &server, User *owner,
+                                            libircclient::Encoding encoding = libircclient::EncodingDefault);
 
             SyncableIRCSession(QHash<QString, QVariant> sx, User *user, Scrollback *root = nullptr);
             SyncableIRCSession(Scrollback *system, User *user, Scrollback *root = nullptr);
@@ -44,6 +46,12 @@ namespace GrumpyIRC
             void SetHostname(const QString &text);
             void SetName(const QString &text);
             void SetNick(const QString &text);
+            //! Set a nick that was loaded from storage, see GetStoredNick()
+            void SetStoredNick(const QString &text);
+            //! Nick that was selected for this network, it's empty if there is none and the nick from user's configuration is used
+            QString GetStoredNick() const;
+            void SetEncoding(libircclient::Encoding enc);
+            libircclient::Encoding GetEncoding() const;
             void SetIdent(const QString &text);
             void SetPassword(const QString &text);
             void SetSSL(bool is_ssl);
@@ -81,11 +89,15 @@ namespace GrumpyIRC
             void OnMessage(libircclient::Parser *px) override;
         private:
             void post_init();
+            QString getDefaultNick() const;
             void rmScrollback(Scrollback *scrollback) override;
             void resyncULRemove(libircclient::Channel *channel, QString user);
             void resyncUL(libircclient::Channel *channel, int mode, libircclient::User *user);
             //! This is a cache of nicknames that we recently sent AFK message to, we keep last time of message to prevent spam
             QHash<QString, QDateTime> targetAFKCache;
+            //! There is no nick for this network, so the one from user's configuration is used
+            bool usingDefaultNick = false;
+            libircclient::Encoding encoding = libircclient::EncodingDefault;
             //! User who owns this session
             User *owner;
     };

@@ -3,7 +3,9 @@
         <file>sqlite/install.sql</file>
         <file>sqlite/patch_sql_2.sql</file>
         <file>sqlite/patch_sql_3.sql</file>
+        <file>sqlite/patch_sql_4.sql</file>
         <file>psql/install.sql</file>
+        <file>psql/patch_sql_2.sql</file>
         <file>psql/vacuum.sql</file>
     </qresource>
 </RCC>

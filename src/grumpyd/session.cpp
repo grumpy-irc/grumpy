@@ -389,7 +389,9 @@ void Session::processNew(QHash<QString, QVariant> info)
     }
 
     libirc::ServerAddress server(info["server"].toHash());
-    SyncableIRCSession *session = this->loggedUser->ConnectToIRCServer(server);
+    // Older clients don't send this
+    libircclient::Encoding encoding = libircclient::Network::EncodingFromInt(info["encoding"].toInt());
+    SyncableIRCSession *session = this->loggedUser->ConnectToIRCServer(server, encoding);
     // now we need to deliver message to every session that new connection to a server was open
     QList<QVariant> network_info;
     QHash<QString, QVariant> parameters;

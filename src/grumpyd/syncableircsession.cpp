@@ -32,12 +32,19 @@
 
 using namespace GrumpyIRC;
 
-SyncableIRCSession *SyncableIRCSession::Open(Scrollback *system_window, libirc::ServerAddress &server, User *owner)
+SyncableIRCSession *SyncableIRCSession::Open(Scrollback *system_window, libirc::ServerAddress &server, User *owner, libircclient::Encoding encoding)
 {
     if (!server.IsValid())
         throw new GrumpyIRC::Exception("Server object is not valid", BOOST_CURRENT_FUNCTION);
     SyncableIRCSession *sx = new SyncableIRCSession(system_window, owner);
-    libircclient::Network *nx = new libircclient::Network(server, server.GetHost());
+    if (server.GetNick().isEmpty())
+    {
+        sx->usingDefaultNick = true;
+        server.SetNick(sx->getDefaultNick());
+    }
+    GRUMPY_DEBUG("User " + owner->GetName() + " is connecting to network " + server.GetHost() + " as " + server.GetNick(), 1);
+    sx->encoding = encoding;
+    libircclient::Network *nx = new libircclient::Network(server, server.GetHost(), encoding);
     nx->SetDefaultIdent(owner->GetConfiguration()->GetValueAsString("ident", DEFAULT_IDENT));
     nx->SetDefaultUsername(owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat"));
     sx->SetPassword(server.GetPassword());
@@ -98,7 +105,7 @@ void SyncableIRCSession::Connect()
     this->free();
     delete this->network;
     libirc::ServerAddress server(this->_hostname, this->_ssl, this->_port, this->_nick, this->_password);
-    this->network = new libircclient::Network(server, this->_name);
+    this->network = new libircclient::Network(server, this->_name, this->encoding);
     this->connInternalSocketSignals();
     this->systemWindow->InsertText("Connecting to " + network->GetServerAddress() + ":" + QString::number(server.GetPort()));
     this->systemWindow->SetDead(false);
@@ -110,9 +117,10 @@ void SyncableIRCSession::Connect()
         // let's hope it's not gonna spam hard
         ((VirtualScrollback*)s)->PartialSync();
     }
-    QString nick = this->owner->GetConfiguration()->GetValueAsString("nick", "GrumpydUser");
-    this->SetNick(nick);
-    this->network->SetDefaultNick(nick);
+    // Configuration could change since the last time
+    if (this->usingDefaultNick)
+        this->SetNick(this->getDefaultNick());
+    this->network->SetDefaultNick(this->_nick);
     this->network->SetDefaultIdent(this->owner->GetConfiguration()->GetValueAsString("ident", DEFAULT_IDENT));
     this->network->SetDefaultUsername(this->owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat https://github.com/grumpy-irc/grumpy"));
     this->network->Connect();
@@ -232,6 +240,29 @@ void SyncableIRCSession::SetName(const QString& text)
 void SyncableIRCSession::SetNick(const QString& text)
 {
     this->_nick = text;
+}
+
+void SyncableIRCSession::SetStoredNick(const QString &text)
+{
+    // Older versions were storing the nick from configuration here
+    this->usingDefaultNick = text.isEmpty() || text == this->getDefaultNick();
+    this->_nick = this->usingDefaultNick ? this->getDefaultNick() : text;
+}
+
+QString SyncableIRCSession::GetStoredNick() const
+{
+    // This must not be a null string, because that would be stored as NULL
+    return this->usingDefaultNick ? QString("") : this->_nick;
+}
+
+void SyncableIRCSession::SetEncoding(libircclient::Encoding enc)
+{
+    this->encoding = enc;
+}
+
+libircclient::Encoding SyncableIRCSession::GetEncoding() const
+{
+    return this->encoding;
 }
 
 void SyncableIRCSession::SetIdent(const QString& text)
@@ -617,6 +648,11 @@ void SyncableIRCSession::post_init()
     if (!this->owner)
         throw new NullPointerException("this->owner", BOOST_CURRENT_FUNCTION);
     this->IgnoredNums = this->owner->GetConfiguration()->IgnoredNums();
+}
+
+QString SyncableIRCSession::getDefaultNick() const
+{
+    return this->owner->GetConfiguration()->GetValueAsString("nick", "GrumpydUser");
 }
 
 void SyncableIRCSession::rmScrollback(Scrollback *scrollback)

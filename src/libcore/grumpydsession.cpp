@@ -73,6 +73,7 @@ void GrumpydSession::Open(libirc::ServerAddress server)
 {
     QHash<QString, QVariant> parameters;
     parameters.insert("server", QVariant(server.ToHash()));
+    parameters.insert("encoding", QVariant(Core::GrumpyCore->GetConfiguration()->GetValueAsInt("encoding")));
     this->gp->SendProtocolCommand(GP_CMD_SERVER, parameters);
 }
 

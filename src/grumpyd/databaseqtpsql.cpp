@@ -20,7 +20,7 @@
 #include "../libcore/core.h"
 #include "../libcore/exception.h"
 
-#define GRUMPYD_SCHEMA_VERSION 1
+#define GRUMPYD_SCHEMA_VERSION 2
 
 using namespace GrumpyIRC;
 

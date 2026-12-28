@@ -155,7 +155,8 @@ CREATE TABLE public.networks (
     scrollback_list text,
     autoreconnect boolean DEFAULT false NOT NULL,
     autoidentify boolean DEFAULT false NOT NULL,
-    autorejoin boolean DEFAULT false NOT NULL
+    autorejoin boolean DEFAULT false NOT NULL,
+    encoding numeric DEFAULT 0 NOT NULL
 );
 
 CREATE SEQUENCE public.networks_id_seq
@@ -239,5 +240,5 @@ ALTER TABLE ONLY public.meta
     ADD CONSTRAINT meta_key UNIQUE (key);
 
 /* This is just to track the version information for updates */
-INSERT INTO meta (key, value) VALUES ('version', '1');
+INSERT INTO meta (key, value) VALUES ('version', '2');
 

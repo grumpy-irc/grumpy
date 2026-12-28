@@ -120,7 +120,7 @@ void DatabaseQtSQL::LoadUsers()
 
 void DatabaseQtSQL::LoadSessions()
 {
-    QSqlQuery networks = this->db.exec("SELECT id, network_id, user_id, hostname, port, ssl, nick, ident, system_id, password, scrollback_list, name FROM networks ORDER BY id;");
+    QSqlQuery networks = this->db.exec("SELECT id, network_id, user_id, hostname, port, ssl, nick, ident, system_id, password, scrollback_list, name, encoding FROM networks ORDER BY id;");
 
     if (!networks.isActive())
         throw new Exception("Unable to load networks from db: " + networks.lastError().text(), BOOST_CURRENT_FUNCTION);
@@ -187,11 +187,12 @@ void DatabaseQtSQL::LoadSessions()
         session = new SyncableIRCSession(nid, system, user, scrollback_list);
         session->SetHostname(networks.value(3).toString());
         session->SetIdent(networks.value(7).toString());
-        session->SetNick(networks.value(6).toString());
+        session->SetStoredNick(networks.value(6).toString());
         session->SetPassword(networks.value(9).toString());
         session->SetSSL(Generic::Int2Bool(networks.value(5).toInt()));
         session->SetPort(networks.value(4).toInt());
         session->SetName(networks.value(11).toString());
+        session->SetEncoding(libircclient::Network::EncodingFromInt(networks.value(12).toInt()));
         if (lnid < nid)
             lnid = nid;
         user->RegisterSession(session);
@@ -338,15 +339,15 @@ void DatabaseQtSQL::StoreNetwork(IRCSession *session)
     QSqlQuery query(this->db);
     SyncableIRCSession *sx = dynamic_cast<SyncableIRCSession*>(session);
 
-    query.prepare("INSERT INTO networks (user_id, network_id, hostname, port, ssl, nick, ident, password, system_id, scrollback_list, autoreconnect, autoidentify, autorejoin, name) "\
-                  "VALUES (:1,:2,:3,:4,:5,:6,:7,:8,:9,:10,:11,:12,:13,:14);");
+    query.prepare("INSERT INTO networks (user_id, network_id, hostname, port, ssl, nick, ident, password, system_id, scrollback_list, autoreconnect, autoidentify, autorejoin, name, encoding) "\
+                  "VALUES (:1,:2,:3,:4,:5,:6,:7,:8,:9,:10,:11,:12,:13,:14,:15);");
 
     query.bindValue(":1", QVariant(sx->GetOwner()->GetID()));
     query.bindValue(":2", QVariant(sx->GetSID()));
     query.bindValue(":3", QVariant(sx->GetHostname()));
     query.bindValue(":4", QVariant(sx->GetPort()));
     query.bindValue(":5", QVariant(sx->UsingSSL()));
-    query.bindValue(":6", QVariant(sx->GetNick()));
+    query.bindValue(":6", QVariant(sx->GetStoredNick()));
     query.bindValue(":7", QVariant(sx->GetIdent()));
     query.bindValue(":8", QVariant(sx->GetPassword()));
     query.bindValue(":9", QVariant(sx->GetSystemWindow()->GetOriginalID()));
@@ -355,6 +356,7 @@ void DatabaseQtSQL::StoreNetwork(IRCSession *session)
     query.bindValue(":12", false);
     query.bindValue(":13", false);
     query.bindValue(":14", QVariant(sx->GetName()));
+    query.bindValue(":15", QVariant(static_cast<int>(sx->GetEncoding())));
 
     if (!query.exec())
         throw new Exception("Unable to insert data to db: " + query.lastError().text(), BOOST_CURRENT_FUNCTION);
@@ -636,7 +638,7 @@ void DatabaseQtSQL::UpdateNetwork(IRCSession *session)
     QSqlQuery sql(this->db);
     sql.prepare("UPDATE networks SET scrollback_list = :1, nick = :2 WHERE network_id = :3 AND user_id = :4;");
     sql.bindValue(":1", QVariant(ListToString(session->GetScrollbacks())));
-    sql.bindValue(":2", QVariant(session->GetNick()));
+    sql.bindValue(":2", QVariant(((SyncableIRCSession*)session)->GetStoredNick()));
     sql.bindValue(":3", QVariant(session->GetSID()));
     sql.bindValue(":4", QVariant((((SyncableIRCSession*)session))->GetOwner()->GetID()));
     if (!sql.exec())
@@ -827,7 +829,7 @@ bool DatabaseQtSQL::CopyFrom(DatabaseQtSQL *source, QString *error)
                   this->copyTable(source, "settings", QStringList() << "user_id:i" << "value:d", error) &&
                   this->copyTable(source, "networks", QStringList() << "network_id:i" << "user_id:i" << "name:t" << "hostname:t"
                                   << "port:i" << "ssl:b" << "nick:t" << "ident:t" << "system_id:i" << "password:t" << "scrollback_list:t"
-                                  << "autoreconnect:b" << "autoidentify:b" << "autorejoin:b", error) &&
+                                  << "autoreconnect:b" << "autoidentify:b" << "autorejoin:b" << "encoding:i", error) &&
                   this->copyTable(source, "scrollbacks", QStringList() << "original_id:i" << "user_id:i" << "parent:i" << "target:t"
                                   << "last_item:i" << "type:i" << "virtual_state:i" << "item_count:i" << "is_hidden:b" << "property:d", error) &&
                   this->copyTable(source, "scrollback_items", QStringList() << "item_id:i" << "user_id:i" << "scrollback_id:i" << "date:i"

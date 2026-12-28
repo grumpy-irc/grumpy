@@ -18,6 +18,7 @@
 #include <QList>
 #include <QString>
 #include "../libirc/libirc/serveraddress.h"
+#include "../libirc/libircclient/network.h"
 
 namespace GrumpyIRC
 {
@@ -57,7 +58,7 @@ namespace GrumpyIRC
             void Shutdown();
             void DisconnectAllGrumpySessions();
             void DisconnectAllIRCSessions();
-            SyncableIRCSession *ConnectToIRCServer(libirc::ServerAddress info);
+            SyncableIRCSession *ConnectToIRCServer(libirc::ServerAddress info, libircclient::Encoding encoding);
             void RegisterSession(SyncableIRCSession *session);
             bool IsAuthorized(QString perm);
             //! Return true if this user is currently connected to grumpyd

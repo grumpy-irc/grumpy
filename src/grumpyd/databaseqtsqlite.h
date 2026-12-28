@@ -15,7 +15,7 @@
 
 #include "databaseqtsql.h"
 
-#define GRUMPYD_SCHEMA_VERSION 3
+#define GRUMPYD_SCHEMA_VERSION 4
 
 namespace GrumpyIRC
 {

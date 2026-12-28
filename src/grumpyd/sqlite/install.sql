@@ -71,7 +71,8 @@ CREATE TABLE networks
     "scrollback_list" TEXT,
     "autoreconnect" INT NOT NULL,
     "autoidentify" INT NOT NULL,
-    "autorejoin" INT NOT NULL
+    "autorejoin" INT NOT NULL,
+    "encoding" INTEGER DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE scrollback_items
@@ -111,5 +112,5 @@ CREATE TABLE meta
 );
 
 /* This is just to track the version information for updates */
-INSERT INTO meta (key, value) VALUES ('version', '3');
+INSERT INTO meta (key, value) VALUES ('version', '4');
 

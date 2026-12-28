@@ -348,13 +348,10 @@ void User::UpdateAway()
     }
 }
 
-SyncableIRCSession *User::ConnectToIRCServer(libirc::ServerAddress info)
+SyncableIRCSession *User::ConnectToIRCServer(libirc::ServerAddress info, libircclient::Encoding encoding)
 {
     Scrollback *system_window = CoreWrapper::GrumpyCore->NewScrollback(NULL, info.GetHost(), ScrollbackType_System);
-    if (info.GetNick().isEmpty())
-        info.SetNick(this->conf->GetValueAsString("nick", "GrumpydUser"));
-    GRUMPY_DEBUG("User " + this->username + " is connecting to network " + info.GetHost() + " as " + info.GetNick(), 1);
-    SyncableIRCSession *session = SyncableIRCSession::Open(system_window, info, this);
+    SyncableIRCSession *session = SyncableIRCSession::Open(system_window, info, this, encoding);
     session->AutomaticallyRetrieveBanList = this->conf->GetValueAsBool("session_AutomaticallyRetrieveBanList", true);
     this->sessions.append(session);
     return session;
