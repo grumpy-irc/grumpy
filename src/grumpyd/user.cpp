@@ -242,6 +242,12 @@ void User::RegisterScrollback(VirtualScrollback *scrollback, bool skip)
     this->scrollbacks.insert(scrollback->GetOriginalID(), scrollback);
 }
 
+void User::UnregisterScrollback(VirtualScrollback *scrollback)
+{
+    foreach (scrollback_id_t id, this->scrollbacks.keys(scrollback))
+        this->scrollbacks.remove(id);
+}
+
 bool User::IsLocked()
 {
     return this->locked;

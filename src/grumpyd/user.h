@@ -81,6 +81,8 @@ namespace GrumpyIRC
             user_id_t GetID();
             void SetRole(Role *rx);
             void RegisterScrollback(VirtualScrollback *scrollback, bool skip = false);
+            //! Remove the window from list of windows, this doesn't delete it
+            void UnregisterScrollback(VirtualScrollback *scrollback);
             bool IsLocked();
             void Lock();
             void Unlock();

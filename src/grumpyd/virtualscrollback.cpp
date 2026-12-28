@@ -171,14 +171,18 @@ void VirtualScrollback::Close()
         throw new Exception("VirtualScrollback NULL owner", BOOST_CURRENT_FUNCTION);
     Grumpyd::GetBackend()->RemoveScrollback(this->owner, this);
     Session *gs = this->owner->GetAnyGPSession();
-    if (!gs)
-        return;
-    // Deliver information about this message to everyone
-    QHash<QString, QVariant> parameters;
-    parameters.insert("scrollback", QVariant(this->GetOriginalID()));
-    parameters.insert("scrollback_name", QVariant(this->GetTarget()));
-    if (this->GetSession() && this->GetSession()->GetType() == SessionType_IRC)
-        parameters.insert("network_id", QVariant(((IRCSession*)this->GetSession())->GetSID()));
-    gs->SendToEverySession(GP_CMD_REMOVE, parameters);
+    if (gs)
+    {
+        // Deliver information about this message to everyone
+        QHash<QString, QVariant> parameters;
+        parameters.insert("scrollback", QVariant(this->GetOriginalID()));
+        parameters.insert("scrollback_name", QVariant(this->GetTarget()));
+        if (this->GetSession() && this->GetSession()->GetType() == SessionType_IRC)
+            parameters.insert("network_id", QVariant(((IRCSession*)this->GetSession())->GetSID()));
+        gs->SendToEverySession(GP_CMD_REMOVE, parameters);
+    }
+    this->owner->UnregisterScrollback(this);
+    // This deletes the window
+    Scrollback::Close();
 }
 

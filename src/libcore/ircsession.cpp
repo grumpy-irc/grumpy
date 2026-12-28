@@ -1569,11 +1569,11 @@ void IRCSession::rmScrollback(Scrollback *window)
 {
     if (window->GetType() != ScrollbackType_User && !window->IsDead())
         throw new Exception("You can't delete window which is alive", BOOST_CURRENT_FUNCTION);
-    QString name = window->GetTarget().toLower();
-    if (this->channels.contains(name))
-        this->channels.remove(name);
-    else if (this->users.contains(name))
-        this->users.remove(name);
+    // Look for the window itself, other network can have a window with same name
+    if (this->channels.values().contains(window))
+        this->channels.remove(this->channels.key(window));
+    else if (this->users.values().contains(window))
+        this->users.remove(this->users.key(window));
     else if (window == this->systemWindow)
         this->systemWindow = nullptr;
     else
