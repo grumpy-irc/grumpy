@@ -63,11 +63,18 @@ void Session::DeleteOffline()
 Session::Session(qintptr socket_ptr, bool ssl)
 {
     this->IsAway = false;
+    this->IsRunning = false;
     this->usingSsl = ssl;
     this->protocol = nullptr;
+    this->loggedUser = nullptr;
+    this->MaxScrollbackSyncItems = 80;
+    sessions_lock->lock();
+    this->SID = lSID++;
+    sessions_lock->unlock();
+    QSslSocket *ssl_socket = nullptr;
     if (ssl)
     {
-        QSslSocket *ssl_socket = new QSslSocket();
+        ssl_socket = new QSslSocket();
         ssl_socket->setLocalCertificate(Grumpyd::GetPathSSLCert());
         ssl_socket->setPrivateKey(Grumpyd::GetPathSSLKey());
         this->socket = ssl_socket;
@@ -79,42 +86,31 @@ Session::Session(qintptr socket_ptr, bool ssl)
     if (!this->socket->setSocketDescriptor(socket_ptr))
     {
         GRUMPY_ERROR("Unable to set socket descriptor " + QString::number(socket_ptr) + " for new session");
-        goto failure;
+        this->SessionState = State_Offline;
+        delete this->socket;
+        this->socket = nullptr;
+        return;
     }
     this->peer = this->socket->peerAddress().toString();
-    sessions_lock->lock();
-    this->SID = lSID++;
     this->IsRunning = true;
+    sessions_lock->lock();
     SessionList.append(this);
     sessions_lock->unlock();
-    this->MaxScrollbackSyncItems = 80;
-    this->loggedUser = nullptr;
-    if (ssl)
-    {
-        // setup handshake
-        QSslSocket *ssl_socket = (QSslSocket*)this->socket;
-        ssl_socket->startServerEncryption();
-        if (!ssl_socket->waitForEncrypted())
-        {
-            GRUMPY_ERROR("SSL handshake failed for SID " + QString::number(this->GetSID()) + " peer: "
-                         + this->peer + ": " + ssl_socket->errorString());
-            goto failure;
-        }
-    }
     this->protocol = new libgp::GP(socket);
     this->protocol->SetCompression(6);
     this->SessionState = State_Login;
     connect(this->protocol, SIGNAL(Event_IncomingCommand(gp_command_t,QHash<QString,QVariant>)), this, SLOT(OnCommand(gp_command_t,QHash<QString,QVariant>)));
     connect(this->protocol, SIGNAL(Event_Disconnected()), this, SLOT(OnDisconnected()));
     connect(this->protocol, SIGNAL(Event_ConnectionFailed(QString,int)), this, SLOT(OnGPError(QString,int)));
+    connect(this->protocol, SIGNAL(Event_SocketError(QAbstractSocket::SocketError)), this, SLOT(OnSocketError(QAbstractSocket::SocketError)));
     this->protocol->ResolveSignals();
     QTimer::singleShot(LOGIN_TIMEOUT, this, SLOT(OnLoginTimeout()));
     GRUMPY_LOG("New session (" + QString::number(this->SID) + ") from " + this->peer);
-    return;
-
-    failure:
-        this->SessionState = State_Offline;
-        this->socket->close();
+    // We must not wait for the handshake here, because this is the main thread, which serves all users. Protocol receives no data
+    // until it's finished, and if it never finishes, the connection is closed by login timeout. This must be the last thing we do
+    // here, because it can fail immediately.
+    if (ssl_socket)
+        ssl_socket->startServerEncryption();
 }
 
 Session::~Session()
@@ -1145,6 +1141,16 @@ void Session::OnGPError(QString text, int code)
     this->SessionState = State_Offline;
     this->IsRunning = false;
     this->socket = nullptr;
+}
+
+void Session::OnSocketError(QAbstractSocket::SocketError error)
+{
+    QSslSocket *ssl_socket = qobject_cast<QSslSocket*>(this->socket);
+    // Other errors are followed by disconnect, which is handled elsewhere
+    if (!ssl_socket || ssl_socket->isEncrypted())
+        return;
+    GRUMPY_ERROR("SSL handshake failed for SID " + QString::number(this->SID) + " peer: " + this->peer + ": " + ssl_socket->errorString()
+                 + " (" + QString::number(error) + ")");
 }
 
 void Session::OnLoginTimeout()

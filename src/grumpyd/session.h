@@ -70,6 +70,7 @@ namespace GrumpyIRC
             void OnDisconnected();
             void OnCommand(gp_command_t text, QHash<QString, QVariant> parameters);
             void OnGPError(QString text, int code);
+            void OnSocketError(QAbstractSocket::SocketError error);
             void OnLoginTimeout();
 
         signals:
