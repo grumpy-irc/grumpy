@@ -279,10 +279,10 @@ void DatabaseQtSQL::Maintenance()
             int count = sql_c.value(0).toInt();
             if (count > min_rows)
             {
-                // Get id of item last_item - min_rows so that we know what we don't want to delete
+                // Get id of the oldest item that we want to keep in any case, so that we know what we don't want to delete
                 QSqlQuery scrollback_last_item(this->db);
-                scrollback_last_item.prepare("SELECT id FROM scrollback_items WHERE scrollback_id = :id ORDER BY id DESC LIMIT " +
-                                                                                                    QString::number(min_rows));
+                scrollback_last_item.prepare("SELECT id FROM scrollback_items WHERE scrollback_id = :id ORDER BY id DESC LIMIT 1 OFFSET " +
+                                                                                                    QString::number(min_rows - 1) + ";");
                 scrollback_last_item.bindValue(":id", scrollback->GetOriginalID());
 
                 if (!scrollback_last_item.exec())
@@ -291,15 +291,9 @@ void DatabaseQtSQL::Maintenance()
                     return;
                 }
 
-                if (scrollback_last_item.size() < min_rows)
+                if (!scrollback_last_item.next())
                 {
                     GRUMPY_ERROR("Unable to fetch last item id of scrollback " + QString::number(scrollback->GetOriginalID()) + " <" + scrollback->GetTarget() + ">: too few rows");
-                    return;
-                }
-
-                if (!scrollback_last_item.seek(min_rows - 1))
-                {
-                    GRUMPY_ERROR("Can't seek: " + scrollback_last_item.lastError().text());
                     return;
                 }
 
