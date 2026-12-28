@@ -23,6 +23,8 @@ class TestGP : public libgp::GP
     public:
         TestGP() : libgp::GP(new QTcpSocket()) {}
         Hash Decode(const QByteArray &data) { return this->packetFromRawBytes(data, 0); }
+        //! Process data as if they were received from network
+        void Receive(const QByteArray &data) { this->processIncoming(data); }
 };
 
 static QByteArray encode(const Hash &data)
@@ -50,6 +52,23 @@ static QByteArray number(quint32 value)
     QDataStream stream(&result, QIODevice::WriteOnly);
     stream << value;
     return result;
+}
+
+//! Complete packet with a header
+static QByteArray packet(const QByteArray &data, char compression = 0)
+{
+    return number(static_cast<quint32>(data.size())) + QByteArray(1, compression) + data;
+}
+
+static QByteArray command(int id, const QString &text = "")
+{
+    Hash parameters;
+    parameters.insert("text", text);
+    Hash hash;
+    hash.insert("type", GP_TYPE_SYSTEM);
+    hash.insert("cid", id);
+    hash.insert("parameters", parameters);
+    return packet(encode(hash));
 }
 
 static QVariant nestedList(int depth)
@@ -80,6 +99,9 @@ class GPTest : public QObject
         void testDecodeTypes();
         void testDecodeInvalid();
         void testDecodeDepth();
+        void testReceive();
+        void testReceiveManyPackets();
+        void testReceiveAfterClose();
 };
 
 void GPTest::testDecodeTypes()
@@ -165,14 +187,75 @@ void GPTest::testDecodeDepth()
         hash.insert("x", value);
         QVERIFY(gp.Decode(encode(hash)).isEmpty());
     }
-    // This would overflow the stack
+    // Much deeper, but still not enough to overflow the stack if there was no limit
     QByteArray list = number(9) + number(1);
     QByteArray hash = number(28) + itemHeader();
     QByteArray map = number(8) + itemHeader();
-    QVERIFY(gp.Decode(itemHeader() + list.repeated(500000)).isEmpty());
-    QVERIFY(gp.Decode(itemHeader() + hash.repeated(500000)).isEmpty());
-    QVERIFY(gp.Decode(itemHeader() + map.repeated(500000)).isEmpty());
-    QVERIFY(gp.Decode(itemHeader() + QByteArray(list + map + hash).repeated(200000)).isEmpty());
+    QVERIFY(gp.Decode(itemHeader() + list.repeated(1000)).isEmpty());
+    QVERIFY(gp.Decode(itemHeader() + hash.repeated(1000)).isEmpty());
+    QVERIFY(gp.Decode(itemHeader() + map.repeated(1000)).isEmpty());
+    QVERIFY(gp.Decode(itemHeader() + QByteArray(list + map + hash).repeated(300)).isEmpty());
+}
+
+void GPTest::testReceive()
+{
+    QByteArray data;
+    QStringList expected;
+    for (int i = 0; i < 20; i++)
+    {
+        QString text = QString("x").repeated(i * 7);
+        data += command(i, text);
+        expected << QString::number(i) + text;
+    }
+    // Result must be same no matter how were the data split
+    foreach (int block, QList<int>() << 1 << 2 << 3 << 4 << 5 << 6 << 7 << 64 << 100 << 1000 << data.size())
+    {
+        TestGP gp;
+        QStringList result;
+        connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t id, Hash parameters) { result << QString::number(id) + parameters["text"].toString(); });
+        for (int i = 0; i < data.size(); i += block)
+            gp.Receive(data.mid(i, block));
+        QCOMPARE(result, expected);
+        QCOMPARE(gp.IsReceiving(), false);
+        QCOMPARE(gp.GetPacketsRecv(), 20ull);
+    }
+}
+
+void GPTest::testReceiveManyPackets()
+{
+    // Packets must not be processed recursively, otherwise remote peer could overflow the stack and use all memory.
+    // This is checked using a position in the stack, which has to be same for every packet. Don't increase the number
+    // of packets, it's low so that this test is harmless even if it fails.
+    TestGP gp;
+    QList<quintptr> positions;
+    connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) {
+        volatile char here = 0;
+        positions << reinterpret_cast<quintptr>(&here);
+    });
+    gp.Receive(command(1).repeated(1000));
+    QCOMPARE(positions.size(), 1000);
+    QCOMPARE(positions.last(), positions.first());
+}
+
+void GPTest::testReceiveAfterClose()
+{
+    foreach (QByteArray data, QList<QByteArray>() << packet("") << packet("broken") << packet(QByteArray(100, 0), 10) << number(0xffffffff) + QByteArray(1, 0))
+    {
+        TestGP gp;
+        int count = 0, errors = 0;
+        connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) { count++; });
+        connect(&gp, &libgp::GP::Event_ConnectionFailed, [&](QString, int) { errors++; });
+        gp.Receive(command(1) + data + command(2) + data);
+        QCOMPARE(count, 1);
+        QCOMPARE(errors, 1);
+    }
+
+    // Closed by a handler
+    TestGP gp;
+    int count = 0;
+    connect(&gp, &libgp::GP::Event_IncomingCommand, [&](gp_command_t, Hash) { count++; gp.Disconnect(); });
+    gp.Receive(command(1).repeated(3));
+    QCOMPARE(count, 1);
 }
 
 QTEST_GUILESS_MAIN(GPTest)
