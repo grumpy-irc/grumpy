@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QSslSocket>
 #include <QDir>
+#include <QTimer>
 #include "../libirc/libirc/serveraddress.h"
 #include "../libirc/libircclient/network.h"
 #include "../libcore/core.h"
@@ -30,6 +31,9 @@
 #include "security.h"
 #include "session.h"
 #include "syncableircsession.h"
+
+// How long can a client stay connected without login (ms)
+#define LOGIN_TIMEOUT 60000
 
 using namespace GrumpyIRC;
 
@@ -104,6 +108,7 @@ Session::Session(qintptr socket_ptr, bool ssl)
     connect(this->protocol, SIGNAL(Event_Disconnected()), this, SLOT(OnDisconnected()));
     connect(this->protocol, SIGNAL(Event_ConnectionFailed(QString,int)), this, SLOT(OnGPError(QString,int)));
     this->protocol->ResolveSignals();
+    QTimer::singleShot(LOGIN_TIMEOUT, this, SLOT(OnLoginTimeout()));
     GRUMPY_LOG("New session (" + QString::number(this->SID) + ") from " + this->peer);
     return;
 
@@ -1140,6 +1145,15 @@ void Session::OnGPError(QString text, int code)
     this->SessionState = State_Offline;
     this->IsRunning = false;
     this->socket = nullptr;
+}
+
+void Session::OnLoginTimeout()
+{
+    if (this->loggedUser || !this->IsRunning)
+        return;
+    GRUMPY_LOG("SID " + QString::number(this->SID) + " didn't login in time, closing connection from " + this->peer);
+    this->TransferError(GP_CMD_LOGIN, "Login timed out", GP_ERROR);
+    this->Disconnect();
 }
 
 void Session::processLogin(QHash<QString, QVariant> parameters)

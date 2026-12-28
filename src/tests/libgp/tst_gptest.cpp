@@ -13,6 +13,7 @@
 #include <QtTest>
 #include <QDataStream>
 #include <QTcpSocket>
+#include <QTimer>
 #include "../../libgp/gp.h"
 
 typedef QHash<QString, QVariant> Hash;
@@ -104,6 +105,7 @@ class GPTest : public QObject
         void testReceiveAfterClose();
         void testCompression();
         void testCompressionLimit();
+        void testKeepAlive();
 };
 
 void GPTest::testDecodeTypes()
@@ -333,6 +335,34 @@ void GPTest::testCompressionLimit()
             QCOMPARE(errors, limit < size ? 1 : 0);
         }
     }
+}
+
+//! Number of timers that are used by GP to find out if the other side is alive
+static int activeTimers(const libgp::GP &gp)
+{
+    int result = 0;
+    foreach (QTimer *timer, gp.findChildren<QTimer*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        if (timer->isActive())
+            result++;
+    }
+    return result;
+}
+
+void GPTest::testKeepAlive()
+{
+    // Server never calls Connect, but it needs to check the client as well
+    TestGP server;
+    QCOMPARE(activeTimers(server), 0);
+    server.ResolveSignals();
+    QCOMPARE(activeTimers(server), 1);
+    server.Disconnect();
+    QCOMPARE(activeTimers(server), 0);
+
+    TestGP broken;
+    broken.ResolveSignals();
+    broken.Receive(packet("broken"));
+    QCOMPARE(activeTimers(broken), 0);
 }
 
 QTEST_GUILESS_MAIN(GPTest)
