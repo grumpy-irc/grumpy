@@ -16,90 +16,77 @@
 #include "databaseqtsqlite.h"
 #include "databaseqtpsql.h"
 #include "grumpyconf.h"
-#include "syncableircsession.h"
-#include "virtualscrollback.h"
-#include "user.h"
-#include "userconfiguration.h"
-#include "session.h"
 #include "../libcore/eventhandler.h"
-#include "../libcore/exception.h"
 #include "../libcore/core.h"
-#include "../libcore/generic.h"
 
 using namespace GrumpyIRC;
 
-void DatabaseMigration::SQLite2PSQL()
+bool DatabaseMigration::SQLite2PSQL()
 {
     GRUMPY_LOG("Migrating database from SQLite backend to PostgreSQL...");
-    DatabaseBackend *target = Grumpyd::GetBackend();
-    DatabaseBackend *source = new DatabaseQtSqlite();
-    DatabaseMigration::migrate(source, target);
+    if (!CONF->SQLite_Enabled)
+    {
+        GRUMPY_ERROR("Qt driver for SQLite is not available");
+        return false;
+    }
+    // Check this before we open the source, both of them would be using the same file
+    if (!checkTarget("DatabaseQtPsql", "DatabasePostgre"))
+        return false;
+    DatabaseQtSqlite source;
+    return DatabaseMigration::migrate(&source);
 }
 
-void DatabaseMigration::PSQL2SQLite()
+bool DatabaseMigration::PSQL2SQLite()
 {
     GRUMPY_LOG("Migrating database from PostgreSQL backend to SQLite...");
-    DatabaseBackend *target = Grumpyd::GetBackend();
-    DatabaseBackend *source = new DatabaseQtPsql();
-    DatabaseMigration::migrate(source, target);
+    if (!CONF->PSQL_Enabled)
+    {
+        GRUMPY_ERROR("Qt driver for PostgreSQL is not available");
+        return false;
+    }
+    if (!checkTarget("DatabaseQtSqlite", "DatabaseLite"))
+        return false;
+    DatabaseQtPsql source;
+    return DatabaseMigration::migrate(&source);
 }
 
-void DatabaseMigration::migrate(DatabaseBackend *source, DatabaseBackend *target)
+bool DatabaseMigration::checkTarget(const QString &type, const QString &storage)
 {
-    // Check if target is not same as source
-    if (target->GetType() == source->GetType())
+    DatabaseBackend *target = Grumpyd::GetBackend();
+    if (target->GetType() != type)
     {
-        GRUMPY_ERROR("Target database is same type as source database, refer to https://github.com/grumpy-irc/grumpy/wiki/Grumpyd for more help");
-        goto exit;
+        GRUMPY_ERROR("Grumpyd must be configured to use the target database, set storage to " + storage + " in configuration file, refer to "
+                     "https://github.com/grumpy-irc/grumpy/wiki/Grumpyd for more help");
+        return false;
     }
-
     if (target->GetUserCount() > 0)
     {
         GRUMPY_ERROR("Target database already contains some user accounts, make sure target database is empty");
-        goto exit;
+        return false;
     }
+    return true;
+}
 
-    Grumpyd::grumpyd->OverrideBackend(source);
-
-    GRUMPY_LOG("Loading data from source database");
-    source->LoadRoles();
-    source->LoadUsers();
-    source->LoadWindows();
-    source->LoadSessions();
-    source->LoadText();
-
-    foreach (User *user, User::UserInfo)
+bool DatabaseMigration::migrate(DatabaseQtSQL *source)
+{
+    if (source->IsFailed())
     {
-        GRUMPY_LOG("Migrating user: " + user->GetName())
-        target->StoreUser(user);
-        target->SetConfiguration(user->GetID(), user->GetConfiguration()->ToHash());
-        QList<QString> storage_items = user->StorageList();
-        foreach (QString item, storage_items)
-        {
-            GRUMPY_LOG("Migrating user: " + user->GetName() + " / storage: " + item);
-            target->InsertStorage(user->GetID(), item, user->StorageGet(item));
-        }
-
-        foreach (IRCSession *session, user->GetSIRCSessions())
-        {
-            GRUMPY_LOG("Migrating user: " + user->GetName() + " / session: " + session->GetName())
-            target->StoreNetwork(session);
-        }
-
-        foreach (Scrollback *scrollback, user->GetScrollbacks())
-        {
-            GRUMPY_LOG("Migrating user: " + user->GetName() + " / scrollback: " + scrollback->GetTarget());
-            target->StoreScrollback(user, scrollback);
-
-            QList<ScrollbackItem> items = scrollback->GetItems();
-
-            foreach (ScrollbackItem item, items)
-                target->StoreItem(user, scrollback, &item);
-        }
+        GRUMPY_ERROR("Unable to open source database: " + source->GetLastErrorText());
+        return false;
+    }
+    if (source->GetUserCount() == 0)
+    {
+        GRUMPY_ERROR("Source database contains no user accounts, there is nothing to migrate");
+        return false;
     }
 
-    GRUMPY_LOG("DB migration finished successfuly");
-
-    exit:
-        delete source;
+    QString error;
+    // Type of target was already checked
+    if (!static_cast<DatabaseQtSQL*>(Grumpyd::GetBackend())->CopyFrom(source, &error))
+    {
+        GRUMPY_ERROR("DB migration failed, target database was not changed: " + error);
+        return false;
+    }
+    GRUMPY_LOG("DB migration finished successfully");
+    return true;
 }

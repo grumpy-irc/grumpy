@@ -13,16 +13,20 @@
 #ifndef DATABASEMIGRATION_H
 #define DATABASEMIGRATION_H
 
+#include <QString>
+
 namespace GrumpyIRC
 {
-    class DatabaseBackend;
+    class DatabaseQtSQL;
     class DatabaseMigration
     {
         public:
-            static void SQLite2PSQL();
-            static void PSQL2SQLite();
+            //! These copy everything to database that is used by grumpyd, which must be empty
+            static bool SQLite2PSQL();
+            static bool PSQL2SQLite();
         private:
-            static void migrate(DatabaseBackend *source, DatabaseBackend *target);
+            static bool checkTarget(const QString &type, const QString &storage);
+            static bool migrate(DatabaseQtSQL *source);
     };
 }
 

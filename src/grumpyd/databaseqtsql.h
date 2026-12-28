@@ -60,6 +60,8 @@ namespace GrumpyIRC
             void InsertStorage(user_id_t user, QString key, QByteArray data) override;
             void UpdateStorage(user_id_t user, QString key, QByteArray data) override;
             void RemoveStorage(user_id_t user, QString key) override;
+            //! Copy everything from another database to this one, which must be empty. If this fails, nothing is copied.
+            bool CopyFrom(DatabaseQtSQL *source, QString *error);
             virtual void Maintenance_Specific() {}
             //! Run an offloaded non-query SQL statement via dedicated thread
             //! on database backend that doesn't support multithreading this
@@ -81,6 +83,7 @@ namespace GrumpyIRC
             virtual void init()=0;
             virtual bool install()=0;
             void fail(QString reason);
+            bool copyTable(DatabaseQtSQL *source, const QString &table, const QStringList &columns, QString *error);
             int lastNumRowsAffected = 0;
             bool isFailed = false;
             QString failureReason;

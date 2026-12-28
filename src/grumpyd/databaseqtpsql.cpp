@@ -26,7 +26,7 @@ using namespace GrumpyIRC;
 
 DatabaseQtPsql::DatabaseQtPsql()
 {
-    this->db = QSqlDatabase::addDatabase("QPSQL");
+    this->db = QSqlDatabase::addDatabase("QPSQL", "grumpyd_psql");
     this->db.setHostName(CONF->GetPSQL_Host());
     this->db.setDatabaseName(CONF->GetPSQL_Name());
     this->db.setUserName(CONF->GetPSQL_User());

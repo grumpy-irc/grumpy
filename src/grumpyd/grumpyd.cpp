@@ -105,14 +105,6 @@ DatabaseBackend *Grumpyd::GetBackend()
     return grumpyd->databaseBackend;
 }
 
-void Grumpyd::OverrideBackend(DatabaseBackend *backend)
-{
-    if (!CONF->DBMove)
-        throw new Exception("Can't override DB backend, not migrating", BOOST_CURRENT_FUNCTION);
-
-    this->databaseBackend = backend;
-}
-
 static DatabaseBackend *InstantiateStorage(QString type)
 {
     if (type == "DatabaseDummy")
@@ -161,11 +153,12 @@ void Grumpyd::Main()
     }
     if (CONF->DBMove)
     {
+        bool result;
         if (CONF->DBTarget == "psql")
-            DatabaseMigration::SQLite2PSQL();
+            result = DatabaseMigration::SQLite2PSQL();
         else
-            DatabaseMigration::PSQL2SQLite();
-        QCoreApplication::exit(0);
+            result = DatabaseMigration::PSQL2SQLite();
+        QCoreApplication::exit(result ? 0 : 1);
         return;
     }
     this->databaseBackend->LoadRoles();

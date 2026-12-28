@@ -24,7 +24,7 @@ DatabaseQtSqlite::DatabaseQtSqlite()
 {
     this->datafile = Grumpyd::GetDFPath() + "sqlite.dat";
     bool install = !QFile::exists(this->datafile);
-    this->db = QSqlDatabase::addDatabase("QSQLITE");
+    this->db = QSqlDatabase::addDatabase("QSQLITE", "grumpyd_sqlite");
     this->db.setDatabaseName(this->datafile);
     if (!this->db.open())
         throw new Exception("Failed to open SQL storage: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
@@ -56,7 +56,7 @@ QString DatabaseQtSqlite::GetType()
 void DatabaseQtSqlite::init()
 {
     // Check if datafile is OK
-    QSqlQuery q;
+    QSqlQuery q(this->db);
     if (!q.exec("SELECT value FROM meta WHERE key = 'version';"))
     {
         throw new Exception("The database file is corrupted: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
