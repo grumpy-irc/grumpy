@@ -32,6 +32,8 @@ DatabaseQtPsql::DatabaseQtPsql()
     this->db.setDatabaseName(CONF->GetPSQL_Name());
     this->db.setUserName(CONF->GetPSQL_User());
     this->db.setPassword(CONF->GetPSQL_Pass());
+    // Whole daemon is waiting for this
+    this->db.setConnectOptions("connect_timeout=5");
     GRUMPY_DEBUG("PSQL: opening primary connection to server", 1);
     if (!this->db.open())
         this->fail("Unable to open connection: " + this->db.lastError().text());
@@ -47,6 +49,40 @@ DatabaseQtPsql::~DatabaseQtPsql()
 QString DatabaseQtPsql::GetType()
 {
     return "DatabaseQtPsql";
+}
+
+bool DatabaseQtPsql::IsConnected()
+{
+    return this->db.isOpen();
+}
+
+bool DatabaseQtPsql::Reconnect()
+{
+    if (this->IsConnected())
+        return true;
+    // Server that doesn't respond at all would be blocking the daemon most of the time
+    if (this->reconnectDelay.isValid() && !this->reconnectDelay.hasExpired(60000))
+        return false;
+    this->reconnectDelay.invalidate();
+
+    if (!this->connectionLost)
+        GRUMPY_ERROR("PSQL: connection to server was lost, trying to connect again");
+    QElapsedTimer time;
+    time.start();
+    this->db.close();
+    if (!this->db.open())
+    {
+        // Don't fill up the log, this is repeated until it works
+        if (!this->connectionLost)
+            GRUMPY_ERROR("PSQL: unable to connect: " + this->db.lastError().text());
+        this->connectionLost = true;
+        if (time.elapsed() > 1000)
+            this->reconnectDelay.start();
+        return false;
+    }
+    this->connectionLost = false;
+    GRUMPY_LOG("PSQL: connected to server again");
+    return true;
 }
 
 void DatabaseQtPsql::Maintenance_Specific()

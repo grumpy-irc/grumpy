@@ -232,12 +232,8 @@ void User::SetRole(Role *rx)
     this->role = rx;
 }
 
-void User::RegisterScrollback(VirtualScrollback *scrollback, bool skip)
+void User::RegisterScrollback(VirtualScrollback *scrollback)
 {
-    // We call this same function when recovering the user from db
-    // in that case we must not store it as it's already in there
-    if (!skip)
-        Grumpyd::GetBackend()->StoreScrollback(this, (Scrollback*)scrollback);
     if (this->scrollbacks.contains(scrollback->GetOriginalID()))
         throw new Exception("This scrollback is already registered for user", BOOST_CURRENT_FUNCTION);
     this->scrollbacks.insert(scrollback->GetOriginalID(), scrollback);

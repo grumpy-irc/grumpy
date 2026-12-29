@@ -39,12 +39,35 @@ namespace GrumpyIRC
             void Close();
             void PartialSync();
             void SetLastItemID(scrollback_id_t id);
+            //! \param restored window was loaded from database, any other window needs to be stored using Store() or Save()
             void SetOwner(User *user, bool restored = false);
+            //! Store this window in database, throws an exception if that fails
+            void Store();
+            //! Store everything what isn't in database yet (only some of the messages if there is a lot of them). This is
+            //! used where there is nobody to handle an exception, when it fails it returns false and it's repeated later.
+            bool Save();
+            bool IsStored() const { return this->stored; }
+            bool HasUnsaved() const { return this->owner && (!this->stored || !this->unsavedItems.isEmpty()); }
+            int GetUnsavedCount() const { return this->unsavedItems.size(); }
             void ImportText(ScrollbackItem item);
             void InsertText(ScrollbackItem item);
 
         private:
+            struct UnsavedItem
+            {
+                ScrollbackItem Item;
+                //! How many times it was refused by a database that is connected
+                int Refused;
+            };
+
+            void saveItem(ScrollbackItem &item);
+            void queueItem(const ScrollbackItem &item);
             User *owner;
+            //! This window exists in database
+            bool stored = false;
+            //! Messages that couldn't be stored so far
+            QList<UnsavedItem> unsavedItems;
+            bool unsavedLost = false;
     };
 }
 

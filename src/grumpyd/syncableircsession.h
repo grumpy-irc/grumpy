@@ -56,6 +56,9 @@ namespace GrumpyIRC
             void SetPassword(const QString &text);
             void SetSSL(bool is_ssl);
             void SetPort(unsigned int port);
+            //! Update this network in database, when it fails it returns false and it's repeated later
+            bool Save();
+            bool HasUnsaved() const { return this->unsaved; }
         protected:
             Configuration *GetConfiguration() override;
             void SetDisconnected() override;
@@ -98,6 +101,8 @@ namespace GrumpyIRC
             //! There is no nick for this network, so the one from user's configuration is used
             bool usingDefaultNick = false;
             libircclient::Encoding encoding = libircclient::EncodingDefault;
+            //! Record in database is outdated
+            bool unsaved = false;
             //! User who owns this session
             User *owner;
     };

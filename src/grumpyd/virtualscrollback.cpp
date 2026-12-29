@@ -10,6 +10,8 @@
 
 // Copyright (c) Petr Bena 2015
 
+#include "../libcore/core.h"
+#include "../libcore/eventhandler.h"
 #include "../libcore/exception.h"
 #include "../libcore/ircsession.h"
 #include "../libcore/networksession.h"
@@ -20,6 +22,13 @@
 #include "virtualscrollback.h"
 #include "user.h"
 #include "session.h"
+
+// Maximum number of messages in a window that wait for database, so that we don't run out of memory if it never works again
+#define MAX_UNSAVED_ITEMS       2000
+// Number of messages stored by a single call of Save()
+#define SAVE_BATCH_SIZE         100
+// How many times we try to store a message that database refuses
+#define MAX_REFUSED             30
 
 using namespace GrumpyIRC;
 
@@ -96,8 +105,87 @@ void VirtualScrollback::SetLastItemID(scrollback_id_t id)
 void VirtualScrollback::SetOwner(User *user, bool restored)
 {
     this->owner = user;
-    this->owner->RegisterScrollback(this, restored);
+    this->stored = restored;
+    this->owner->RegisterScrollback(this);
     this->_maxItems = this->owner->GetConfiguration()->GetValueAsUInt("maximum_bsize", 2000);
+}
+
+void VirtualScrollback::Store()
+{
+    if (this->owner == NULL)
+        throw new NullPointerException("this->owner", BOOST_CURRENT_FUNCTION);
+    if (this->stored)
+        return;
+    Grumpyd::GetBackend()->StoreScrollback(this->owner, this);
+    this->stored = true;
+}
+
+bool VirtualScrollback::Save()
+{
+    if (!this->HasUnsaved())
+        return true;
+    DatabaseBackend *db = Grumpyd::GetBackend();
+    if (!db->IsConnected())
+        return false;
+    try
+    {
+        this->Store();
+        for (int i = 0; i < SAVE_BATCH_SIZE && !this->unsavedItems.isEmpty(); i++)
+        {
+            db->StoreItem(this->owner, this, &this->unsavedItems.first().Item);
+            this->unsavedItems.removeFirst();
+        }
+    } catch (Exception *ex)
+    {
+        GRUMPY_ERROR("Unable to store window " + this->GetTarget() + " of user " + this->owner->GetName() + ", will try again later: " + ex->GetMessage());
+        delete ex;
+        if (this->stored && db->IsConnected() && !this->unsavedItems.isEmpty())
+        {
+            // It can be a problem of this message only, so it must not block the others
+            UnsavedItem refused = this->unsavedItems.takeFirst();
+            if (++refused.Refused < MAX_REFUSED)
+                this->unsavedItems.append(refused);
+            else
+                GRUMPY_ERROR("Giving up on message " + QString::number(refused.Item.GetID()) + " in window " + this->GetTarget() + ", it will be missing in history");
+        }
+        return false;
+    }
+    if (this->unsavedItems.isEmpty())
+        this->unsavedLost = false;
+    return true;
+}
+
+void VirtualScrollback::saveItem(ScrollbackItem &item)
+{
+    // Don't try it with every message when database doesn't work, it can take a long time to fail
+    if (this->HasUnsaved() || !Grumpyd::GetBackend()->IsConnected())
+    {
+        this->queueItem(item);
+        return;
+    }
+    try
+    {
+        Grumpyd::GetBackend()->StoreItem(this->owner, this, &item);
+    } catch (Exception *ex)
+    {
+        // This is mostly called while processing data from IRC server, exception would terminate the whole daemon there
+        GRUMPY_ERROR("Unable to store message in window " + this->GetTarget() + " of user " + this->owner->GetName() + ", will try again later: " + ex->GetMessage());
+        delete ex;
+        this->queueItem(item);
+    }
+}
+
+void VirtualScrollback::queueItem(const ScrollbackItem &item)
+{
+    while (this->unsavedItems.size() >= MAX_UNSAVED_ITEMS)
+    {
+        if (!this->unsavedLost)
+            GRUMPY_ERROR("Too many messages in window " + this->GetTarget() + " of user " + this->owner->GetName() + " wait for database, the oldest ones will be missing in history");
+        this->unsavedLost = true;
+        this->unsavedItems.removeFirst();
+    }
+    UnsavedItem unsaved = { item, 0 };
+    this->unsavedItems.append(unsaved);
 }
 
 void VirtualScrollback::ImportText(ScrollbackItem item)
@@ -151,7 +239,7 @@ void VirtualScrollback::InsertText(ScrollbackItem item)
     // let's check if this window belongs to a user which has clients
     if (!this->owner)
         throw new Exception("VirtualScrollback NULL owner", BOOST_CURRENT_FUNCTION);
-    Grumpyd::GetBackend()->StoreItem(this->owner, this, &item);
+    this->saveItem(item);
     Session * xx = this->owner->GetAnyGPSession();
     if (!xx)
         return;

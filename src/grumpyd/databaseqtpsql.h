@@ -14,6 +14,7 @@
 #define DATABASEQTPSQL_H
 
 #include "databaseqtsql.h"
+#include <QElapsedTimer>
 
 namespace GrumpyIRC
 {
@@ -25,10 +26,17 @@ namespace GrumpyIRC
             QString GetType() override;
             void Maintenance_Specific() override;
             bool SupportsMultithreading() override { return true; };
+            bool IsConnected() override;
+            bool Reconnect() override;
         protected:
             void updateDB(unsigned int patch);
             void init() override;
             bool install() override;
+        private:
+            //! Last attempt to connect again failed
+            bool connectionLost = false;
+            //! Running if we should wait before next attempt to connect
+            QElapsedTimer reconnectDelay;
     };
 }
 

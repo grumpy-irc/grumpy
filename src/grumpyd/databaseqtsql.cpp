@@ -48,9 +48,19 @@ static QString ListToString(QList<Scrollback*> list)
 {
     QString result;
     foreach (Scrollback *scroll, list)
-        result += QString::number(scroll->GetOriginalID()) + ",";
+    {
+        // Network that refers to a window which doesn't exist in database can't be loaded
+        if (static_cast<VirtualScrollback*>(scroll)->IsStored())
+            result += QString::number(scroll->GetOriginalID()) + ",";
+    }
 
     return result;
+}
+
+//! PostgreSQL refuses text that contains a null character
+static QString RemoveNull(QString text)
+{
+    return text.remove(QChar(0));
 }
 
 static QList<scrollback_id_t> StringToList(const QString& list)
@@ -587,7 +597,7 @@ void DatabaseQtSQL::StoreScrollback(User *owner, Scrollback *sx)
         q.prepare("INSERT INTO scrollbacks (original_id, user_id, target, type, virtual_state, last_item, is_hidden) VALUES (:1,:2,:3,:4,:5,:6,:7);");
     q.bindValue(":1", sx->GetOriginalID());
     q.bindValue(":2", owner->GetID());
-    q.bindValue(":3", sx->GetTarget());
+    q.bindValue(":3", RemoveNull(sx->GetTarget()));
     q.bindValue(":4", static_cast<int>(sx->GetType()));
     q.bindValue(":5", static_cast<int>(sx->GetState()));
     q.bindValue(":6", sx->GetLastID());
@@ -679,10 +689,10 @@ void DatabaseQtSQL::StoreItem(User *owner, Scrollback *scrollback, ScrollbackIte
     q.bindValue(":2", QVariant(scrollback->GetOriginalID()));
     q.bindValue(":3", QVariant(item->GetTime().toMSecsSinceEpoch()));
     q.bindValue(":4", QVariant(static_cast<int>(item->GetType())));
-    q.bindValue(":5", QVariant(item->GetUser().GetNick()));
-    q.bindValue(":6", QVariant(item->GetUser().GetIdent()));
-    q.bindValue(":7", QVariant(item->GetUser().GetHost()));
-    q.bindValue(":8", QVariant(item->GetText()));
+    q.bindValue(":5", QVariant(RemoveNull(item->GetUser().GetNick())));
+    q.bindValue(":6", QVariant(RemoveNull(item->GetUser().GetIdent())));
+    q.bindValue(":7", QVariant(RemoveNull(item->GetUser().GetHost())));
+    q.bindValue(":8", QVariant(RemoveNull(item->GetText())));
     q.bindValue(":9", QVariant(item->GetID()));
     q.bindValue(":10", QVariant(item->IsSelf()));
 
@@ -710,7 +720,11 @@ void DatabaseQtSQL::StoreItem(User *owner, Scrollback *scrollback, ScrollbackIte
         }
     }
     if (update_last_id && !this->db.commit())
-        throw new Exception("Failed to commit insertion of new item: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+    {
+        QString error = this->db.lastError().text();
+        this->db.rollback();
+        throw new Exception("Failed to commit insertion of new item: " + error, BOOST_CURRENT_FUNCTION);
+    }
 }
 
 void DatabaseQtSQL::UpdateRoles()

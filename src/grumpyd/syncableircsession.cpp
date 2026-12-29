@@ -57,6 +57,7 @@ SyncableIRCSession *SyncableIRCSession::Open(Scrollback *system_window, libirc::
     try
     {
         sx = new SyncableIRCSession(system_window, owner);
+        ((VirtualScrollback*)system_window)->Store();
         if (server.GetNick().isEmpty())
         {
             sx->usingDefaultNick = true;
@@ -241,12 +242,14 @@ Scrollback *SyncableIRCSession::GetScrollbackForUser(QString user)
     if (scrollback->PropertyBag.contains("initialized"))
         return scrollback;
 
-    // Store in SQL
-    Grumpyd::GetBackend()->UpdateNetwork(this);
     scrollback->PropertyBag.insert("initialized", QVariant(true));
 
     if (!scrollback->GetOwner())
         scrollback->SetOwner(this->owner);
+
+    // Store in SQL
+    scrollback->Save();
+    this->Save();
 
     scrollback->Sync();
     return scrollback;
@@ -315,6 +318,31 @@ void SyncableIRCSession::SetPort(unsigned int port)
     this->_port = port;
 }
 
+bool SyncableIRCSession::Save()
+{
+    this->unsaved = true;
+    if (!Grumpyd::GetBackend()->IsConnected())
+        return false;
+    try
+    {
+        Grumpyd::GetBackend()->UpdateNetwork(this);
+    } catch (Exception *ex)
+    {
+        // This is mostly called while processing data from IRC server, exception would terminate the whole daemon there
+        GRUMPY_ERROR("Unable to store network " + this->GetHostname() + " of user " + this->owner->GetName() + ", will try again later: " + ex->GetMessage());
+        delete ex;
+        return false;
+    }
+    // Windows that aren't in database yet are not part of the record, so it must be updated once they are
+    foreach (Scrollback *window, this->GetScrollbacks())
+    {
+        if (!((VirtualScrollback*)window)->IsStored())
+            return true;
+    }
+    this->unsaved = false;
+    return true;
+}
+
 Configuration *SyncableIRCSession::GetConfiguration()
 {
     return this->owner->GetConfiguration();
@@ -351,12 +379,11 @@ void SyncableIRCSession::OnIRCSelfJoin(libircclient::Channel *channel)
     IRCSession::OnIRCSelfJoin(channel);
     if (this->channels.contains(channel->GetName().toLower()))
     {
-        // Store in SQL
-        Grumpyd::GetBackend()->UpdateNetwork(this);
         // Propagate this new scrollback to every connected user
         VirtualScrollback *sx = (VirtualScrollback*)this->channels[channel->GetName().toLower()];
         if (sx->PropertyBag.contains("initialized"))
         {
+            this->Save();
             // We joined a channel that already had a scrollback window that we already created in other clients, so let's just resync
             sx->PartialSync();
             return;
@@ -364,6 +391,9 @@ void SyncableIRCSession::OnIRCSelfJoin(libircclient::Channel *channel)
         sx->PropertyBag.insert("initialized", QVariant(true));
         if (!sx->GetOwner())
             sx->SetOwner(this->owner);
+        // Store in SQL
+        sx->Save();
+        this->Save();
         sx->Sync();
         // Now sync the channel with all connected users, we need to do this after we sync the scrollback so that client can assign the scrollback pointer to chan
         Session *session = this->owner->GetAnyGPSession();
@@ -690,7 +720,7 @@ void SyncableIRCSession::rmScrollback(Scrollback *scrollback)
     IRCSession::rmScrollback(scrollback);
     // Update the network in database storage, unless we just removed its system window, in that case the network is being removed as well
     if (this->systemWindow)
-        Grumpyd::GetBackend()->UpdateNetwork(this);
+        this->Save();
 }
 
 void SyncableIRCSession::resyncULRemove(libircclient::Channel *channel, QString user)

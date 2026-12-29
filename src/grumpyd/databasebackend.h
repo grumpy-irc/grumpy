@@ -65,6 +65,10 @@ namespace GrumpyIRC
             virtual void RemoveStorage(user_id_t user, QString key)=0;
             virtual bool IsFailed() { return false; }
             virtual QString GetLastErrorText() { return ""; }
+            //! Return false if connection to database was lost, it can take one failed query until this is known
+            virtual bool IsConnected() { return true; }
+            //! Try to connect again after the connection was lost, returns true if database can be used
+            virtual bool Reconnect() { return true; }
     };
 }
 

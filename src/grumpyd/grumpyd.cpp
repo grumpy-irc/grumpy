@@ -14,12 +14,15 @@
 #include <QSslSocket>
 #include <QDir>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include "grumpyd.h"
 #include "corewrapper.h"
 #include "grumpyconf.h"
 #include "databasedummy.h"
 #include "databaseqtsqlite.h"
 #include "user.h"
+#include "syncableircsession.h"
+#include "virtualscrollback.h"
 #include "sleeper.h"
 #include "session.h"
 #include "listener.h"
@@ -32,6 +35,9 @@
 #include "../libcore/configuration.h"
 #include "../libcore/eventhandler.h"
 #include "../libgp/gp.h"
+
+// How often we try to store what couldn't be stored before, in milliseconds
+#define SAVE_INTERVAL 10000
 
 using namespace GrumpyIRC;
 
@@ -86,6 +92,8 @@ Grumpyd::Grumpyd()
     this->tClean = new QTimer(this);
     connect(this->tClean, SIGNAL(timeout()), this, SLOT(MemoryCleanup()));
     this->tClean->start(10000);
+    this->tSave = new QTimer(this);
+    connect(this->tSave, SIGNAL(timeout()), this, SLOT(SaveUnsaved()));
 }
 
 Grumpyd::~Grumpyd()
@@ -98,6 +106,17 @@ void Grumpyd::Kill()
 {
     foreach (User *user, User::UserInfo)
         user->Shutdown();
+
+    // This is the last chance to store what is only in memory
+    this->saveUnsaved(10000);
+    int lost = 0;
+    foreach (User *user, User::UserInfo)
+    {
+        foreach (VirtualScrollback *window, user->GetScrollbacks())
+            lost += window->GetUnsavedCount();
+    }
+    if (lost)
+        GRUMPY_ERROR("Unable to store " + QString::number(lost) + " messages, they will be missing in history");
 }
 
 DatabaseBackend *Grumpyd::GetBackend()
@@ -166,6 +185,7 @@ void Grumpyd::Main()
     this->databaseBackend->LoadWindows();
     this->databaseBackend->LoadSessions();
     this->databaseBackend->LoadText();
+    this->tSave->start(SAVE_INTERVAL);
     GRUMPY_LOG("Starting listeners");
     if (!this->listener->listen(QHostAddress::Any, CONF->DefaultPort))
     {
@@ -191,6 +211,53 @@ void Grumpyd::Main()
 void Grumpyd::MemoryCleanup()
 {
     Session::DeleteOffline();
+}
+
+void Grumpyd::SaveUnsaved()
+{
+    // Clients and servers can't wait until everything is stored, let them continue for a moment
+    if (!this->saveUnsaved(500))
+        this->tSave->start(100);
+    else if (this->tSave->interval() != SAVE_INTERVAL)
+        this->tSave->start(SAVE_INTERVAL);
+}
+
+bool Grumpyd::saveUnsaved(int max_time)
+{
+    if (!this->databaseBackend || !this->databaseBackend->Reconnect())
+        return true;
+
+    QElapsedTimer time;
+    time.start();
+    bool failed = false;
+    foreach (User *user, User::UserInfo)
+    {
+        foreach (VirtualScrollback *window, user->GetScrollbacks())
+        {
+            while (window->HasUnsaved())
+            {
+                // If database doesn't work there is no reason to hurry
+                if (time.hasExpired(max_time))
+                    return failed;
+                if (!window->Save())
+                {
+                    failed = true;
+                    break;
+                }
+            }
+        }
+        // Must be done after windows, these are referred to by a network
+        foreach (SyncableIRCSession *session, user->GetSIRCSessions())
+        {
+            if (!session->HasUnsaved())
+                continue;
+            if (time.hasExpired(max_time))
+                return failed;
+            if (!session->Save())
+                failed = true;
+        }
+    }
+    return true;
 }
 
 void Grumpyd::initScripts()

@@ -44,11 +44,16 @@ namespace GrumpyIRC
             //! Executed by timer - some objects (threads) can't delete themselves, due to Qt bug, this timer will check if threads are terminated
             //! and deletes them from memory periodically
             void MemoryCleanup();
+            //! Executed by timer - reconnect to database if needed and store everything what couldn't be stored before
+            void SaveUnsaved();
 
         private:
             void initScripts();
-            DatabaseBackend *databaseBackend;
+            //! Returns false if there is something left because the time is up
+            bool saveUnsaved(int max_time);
+            DatabaseBackend *databaseBackend = nullptr;
             QTimer *tClean;
+            QTimer *tSave;
             Listener *listener;
             Listener *listenerSSL;
             bool running;
