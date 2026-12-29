@@ -96,6 +96,8 @@ namespace GrumpyIRC
             void StorageLoad();
             //! Checks all sessions for being away, if away on all of them, set AWAY on IRC
             void UpdateAway();
+            //! Set AWAY on a network that has just connected, if user is away
+            void ApplyAway(SyncableIRCSession *session);
             QString DefaultNick;
             QString LastAwayReason;
 
@@ -115,7 +117,10 @@ namespace GrumpyIRC
             //! Used to share settings across GrumpyChat installations for example
             QHash<QString, QByteArray> storage;
             bool locked = false;
+            QString getAwayReason() const;
+            //! Away status that was set on IRC networks by UpdateAway()
             bool isAway = false;
+            QString awayReason;
     };
 }
 

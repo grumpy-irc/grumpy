@@ -520,6 +520,13 @@ void SyncableIRCSession::OnTopicInfo(libircclient::Parser *px, libircclient::Cha
     this->ResyncChannel(channel, cx);
 }
 
+void SyncableIRCSession::OnWelcome(libircclient::Parser *px)
+{
+    IRCSession::OnWelcome(px);
+    // Server doesn't know about this yet
+    this->owner->ApplyAway(this);
+}
+
 void SyncableIRCSession::OnInfo(libircclient::Parser *px)
 {
     Q_UNUSED(px);

@@ -139,9 +139,15 @@ int User::GetIRCSessionCount()
 
 void User::InsertSession(Session *sx)
 {
-    if (this->sessions_gp.isEmpty())
+    bool first = this->sessions_gp.isEmpty();
+    this->sessions_gp.append(sx);
+    // Someone just connected to this user account, let's remove the away status if set before by auto-away system
+    // please keep in mind that by default GrumpyChat has 2 away systems: one that is based on first and last session
+    // disconnect and then another one UI based controlled by clients, that is the one we care about here, the first
+    // one is handled in code below this.
+    this->UpdateAway();
+    if (first)
     {
-        this->sessions_gp.append(sx);
         // This is a first session to connect, let's check if there is a hook
         GRUMPY_DEBUG("First session connected for " + this->GetName(), 1);
         if (this->conf->Contains("session_on_conn_raw"))
@@ -149,14 +155,7 @@ void User::InsertSession(Session *sx)
             GRUMPY_DEBUG("Sending RAW data for session_on_conn_raw for user: " + this->GetName(), 1);
             this->SendRawToIrcs(this->conf->GetValueAsString("session_on_conn_raw"));
         }
-        return;
     }
-    this->sessions_gp.append(sx);
-    // Someone just connected to this user account, let's remove the away status if set before by auto-away system
-    // please keep in mind that by default GrumpyChat has 2 away systems: one that is based on first and last session
-    // disconnect and then another one UI based controlled by clients, that is the one we care about here, the first
-    // one was already handled in code above this.
-    this->UpdateAway();
 }
 
 QString User::GetName() const
@@ -167,6 +166,8 @@ QString User::GetName() const
 void User::RemoveSession(Session *sx)
 {
     this->sessions_gp.removeAll(sx);
+    // Maybe there are only away sessions left
+    this->UpdateAway();
     if (this->sessions_gp.isEmpty())
     {
         GRUMPY_DEBUG("Last session disconnected for " + this->GetName(), 1);
@@ -329,26 +330,46 @@ void User::StorageLoad()
 
 void User::UpdateAway()
 {
+    // When nobody is connected, user decides what is sent to IRC using session_on_disc_raw, so we must not replace that
+    if (!this->IsOnline())
+        return;
     bool now_is_away = this->IsAway();
-    QString reason = "I am currently away on all clients";
-    if (!this->LastAwayReason.isEmpty())
-        reason = this->LastAwayReason;
-    if (this->isAway != now_is_away)
+    if (this->isAway == now_is_away)
+        return;
+    this->isAway = now_is_away;
+    this->awayReason = now_is_away ? this->getAwayReason() : QString();
+    // Change away status on all IRC networks, these that aren't connected now will get it later from ApplyAway()
+    foreach (SyncableIRCSession *session, this->sessions)
     {
-        this->isAway = now_is_away;
-        if (!this->IsConnectedToIRC())
-            return;
-        // Change away status on all IRC networks
-        foreach (SyncableIRCSession *session, this->sessions)
-        {
-            if (!session->IsConnected())
-                continue;
-            if (now_is_away)
-                session->SetAway(reason);
-            else
-                session->UnsetAway();
-        }
+        if (!session->IsConnected())
+            continue;
+        if (now_is_away)
+            session->SetAway(this->awayReason);
+        else
+            session->UnsetAway();
     }
+}
+
+void User::ApplyAway(SyncableIRCSession *session)
+{
+    if (this->isAway)
+        session->SetAway(this->awayReason);
+}
+
+QString User::getAwayReason() const
+{
+    // Prefer the most recent reason, but only if it belongs to someone who is still here
+    QString reason;
+    foreach (Session *session, this->sessions_gp)
+    {
+        if (session->AwayReason.isEmpty())
+            continue;
+        if (reason.isEmpty() || session->AwayReason == this->LastAwayReason)
+            reason = session->AwayReason;
+    }
+    if (reason.isEmpty())
+        return "I am currently away on all clients";
+    return reason;
 }
 
 SyncableIRCSession *User::ConnectToIRCServer(libirc::ServerAddress info, libircclient::Encoding encoding)

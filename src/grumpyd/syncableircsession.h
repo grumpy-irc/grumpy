@@ -78,6 +78,7 @@ namespace GrumpyIRC
             void OnQuit(libircclient::Parser *px, libircclient::Channel *channel) override;
             void OnSelfPart(libircclient::Parser *px, libircclient::Channel *channel) override;
             void OnTopicInfo(libircclient::Parser *px, libircclient::Channel *channel) override;
+            void OnWelcome(libircclient::Parser *px) override;
             void OnInfo(libircclient::Parser *px);
             void OnEndOfNames(libircclient::Parser *px) override;
             void OnUMODE(libircclient::Parser *px, libircclient::Channel *channel, libircclient::User *user) override;
