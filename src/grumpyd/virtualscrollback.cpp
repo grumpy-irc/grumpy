@@ -180,7 +180,7 @@ void VirtualScrollback::queueItem(const ScrollbackItem &item)
     while (this->unsavedItems.size() >= MAX_UNSAVED_ITEMS)
     {
         if (!this->unsavedLost)
-            GRUMPY_ERROR("Too many messages in window " + this->GetTarget() + " of user " + this->owner->GetName() + " wait for database, the oldest ones will be missing in history");
+            GRUMPY_ERROR("Too many messages in window " + this->GetTarget() + (this->owner ? " of user " + this->owner->GetName() : QString()) + " wait for database, the oldest ones will be missing in history");
         this->unsavedLost = true;
         this->unsavedItems.removeFirst();
     }
@@ -236,9 +236,15 @@ void VirtualScrollback::InsertText(ScrollbackItem item)
     emit Event_InsertText(item);
     //////////////////////////////////////////////////////////////////
 
-    // let's check if this window belongs to a user which has clients
     if (!this->owner)
-        throw new Exception("VirtualScrollback NULL owner", BOOST_CURRENT_FUNCTION);
+    {
+        // Window that was created by a script is not stored and no client knows about it. Window of a network that was just open
+        // gets its owner later (scripts can already use it), everything is stored and sent to clients then.
+        if (this->GetSession())
+            this->queueItem(item);
+        return;
+    }
+    // let's check if this window belongs to a user which has clients
     this->saveItem(item);
     Session * xx = this->owner->GetAnyGPSession();
     if (!xx)
