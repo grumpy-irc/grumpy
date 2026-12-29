@@ -256,7 +256,11 @@ void VirtualScrollback::InsertText(ScrollbackItem item)
 void VirtualScrollback::Close()
 {
     if (!this->owner)
-        throw new Exception("VirtualScrollback NULL owner", BOOST_CURRENT_FUNCTION);
+    {
+        // Window that was created by a script, no client knows about it
+        Scrollback::Close();
+        return;
+    }
     Session *gs = this->owner->GetAnyGPSession();
     if (gs)
     {

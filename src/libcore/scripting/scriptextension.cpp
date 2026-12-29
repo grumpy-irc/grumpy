@@ -495,6 +495,9 @@ bool ScriptExtension::loadSource(QString source, QString *error)
     if (!this->executeFunctionAsBool("ext_init"))
     {
         *error = "Unable to load script, ext_init() didn't return true";
+        // Caller is going to delete this script
+        ScriptExtension::loadedPaths.removeAll(this->scriptPath);
+        ScriptExtension::extensions.remove(this->scriptName);
         this->isWorking = false;
         this->isLoaded = false;
         return false;

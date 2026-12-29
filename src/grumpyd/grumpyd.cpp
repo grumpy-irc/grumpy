@@ -283,9 +283,10 @@ void Grumpyd::initScripts()
         GrumpydScript *ex = new GrumpydScript();
         if (!ex->LoadSrc(name, source, &error))
         {
+            // Problem of one script must not affect the others
             GRUMPY_ERROR("Unable to load script " + file_path + ": " + error);
             delete ex;
-            return;
+            continue;
         }
     }
 }
