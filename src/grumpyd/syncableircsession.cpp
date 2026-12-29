@@ -107,16 +107,19 @@ SyncableIRCSession::SyncableIRCSession(unsigned int id, Scrollback *system, User
 
     foreach (Scrollback *sx, sl)
     {
-        if (sx->GetType() == ScrollbackType_Channel)
+        // System window is in this list as well, but it was already set up by IRCSession
+        if (sx->GetType() != ScrollbackType_Channel && sx->GetType() != ScrollbackType_User)
+            continue;
+        if (sx->GetSession())
         {
-            this->channels.insert(sx->GetTarget().toLower(), sx);
-        } else if (sx->GetType() == ScrollbackType_User)
-        {
-            this->users.insert(sx->GetTarget().toLower(), sx);
-        } else
-        {
-            // System scrollback? Ignoring
+            GRUMPY_ERROR("Window " + sx->GetTarget() + " of user " + user->GetName() + " belongs to more than one network, ignoring it in network " + QString::number(id));
+            continue;
         }
+        sx->SetSession(this);
+        if (sx->GetType() == ScrollbackType_Channel)
+            this->channels.insert(sx->GetTarget().toLower(), sx);
+        else
+            this->users.insert(sx->GetTarget().toLower(), sx);
     }
     this->post_init();
 }
@@ -220,6 +223,17 @@ void SyncableIRCSession::Resync(QHash<QString, QVariant> network)
     hash.insert("partial", QVariant(true));
     hash.insert("network", QVariant(network));
     session->SendToEverySession(GP_CMD_NETWORK_RESYNC, hash);
+}
+
+void SyncableIRCSession::RequestReconnect(Scrollback *scrollback)
+{
+    if (!this->network)
+    {
+        // Network that was restored from database and wasn't connected since then
+        this->Connect();
+        return;
+    }
+    IRCSession::RequestReconnect(scrollback);
 }
 
 void SyncableIRCSession::RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete)

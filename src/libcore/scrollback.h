@@ -20,6 +20,7 @@
 #include "../libirc/libircclient/user.h"
 #include <QString>
 #include <QObject>
+#include <QPointer>
 #include <QDateTime>
 #include "../libirc/libirc/serializableitem.h"
 #include <QMutex>
@@ -176,7 +177,8 @@ namespace GrumpyIRC
             bool _dead;
             QString _target;
             QString _ltarget;
-            NetworkSession *session;
+            //! Window can exist longer than its session, this is null when the session gets deleted
+            QPointer<NetworkSession> session;
             bool _hidable = true;
             ScrollbackType type;
             QList<ScrollbackItem> _items;

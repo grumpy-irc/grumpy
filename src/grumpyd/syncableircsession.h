@@ -40,6 +40,7 @@ namespace GrumpyIRC
             User *GetOwner() const;
             void ResyncChannel(libircclient::Channel *channel, QHash<QString, QVariant> cx);
             void Resync(QHash<QString, QVariant> network);
+            void RequestReconnect(Scrollback *scrollback) override;
             void RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete) override;
             void RegisterScrollback(Scrollback *scrollback);
             Scrollback *GetScrollbackForUser(QString user) override;

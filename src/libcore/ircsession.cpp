@@ -391,13 +391,11 @@ void IRCSession::init(bool preindexed)
     connect(&this->timerULQueue, SIGNAL(timeout()), this, SLOT(OnProcessULQueue()));
     connect(&this->timerUL, SIGNAL(timeout()), this, SLOT(OnUpdateUserList()));
     this->maxSnifferBufferSize = 2000;
+    IRCSession::Sessions_Lock.lock();
+    IRCSession::Sessions.append(this);
     if (!preindexed)
-    {
-        IRCSession::Sessions_Lock.lock();
-        IRCSession::Sessions.append(this);
         this->SID = lastID++;
-        IRCSession::Sessions_Lock.unlock();
-    }
+    IRCSession::Sessions_Lock.unlock();
     this->_port = 0;
 }
 
