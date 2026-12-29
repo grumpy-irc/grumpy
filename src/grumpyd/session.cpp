@@ -876,14 +876,21 @@ void Session::processInstallScript(QHash<QString, QVariant> parameters)
         return;
     }
 
-    if (!file.write(extension_source.toLatin1()))
+    // Scripts are read as UTF-8 when grumpyd starts
+    QByteArray data = extension_source.toUtf8();
+    // Data are buffered, so a problem with storage can show up in flush
+    bool written = file.write(data) == data.size() && file.flush();
+    QString write_error = file.errorString();
+    file.close();
+    if (!written)
     {
-        GRUMPY_ERROR("Unable to write extension source into " + path);
+        GRUMPY_ERROR("Unable to write extension source into " + path + ": " + write_error);
+        // Incomplete script must not be loaded next time and it would block another attempt to install it
+        if (!QFile::remove(path))
+            GRUMPY_ERROR("Unable to delete: " + path);
         this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, "Unable to write data into " + path + " (storage full?)", GP_ERROR);
         return;
     }
-
-    file.close();
 
     GRUMPY_LOG("User " + this->loggedUser->GetName() +  " is installing script " + extension_path);
 
