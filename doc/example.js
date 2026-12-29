@@ -7,26 +7,26 @@
 
 function cmd(window_id, text)
 {
-    grumpy_log("Hello world :)");
+    grumpy.log("Hello world :)");
     return 0;
 }
 
 function cmd_print_id(window_id, text)
 {
-    grumpy_scrollback_write(window_id, "ID of this scrollback: " + window_id);
+    grumpy_scrollback.write(window_id, "ID of this scrollback: " + window_id);
     return 0;
 }
 
 // This function try to register a command in grumpy and print error if it fails
 function safe_cmd_reg(command_name, callback)
 {
-    if (!grumpy_register_cmd(command_name, callback))
-        grumpy_error_log("Unable to register command: " + command_name);
+    if (!grumpy.register_cmd(command_name, callback))
+        grumpy.error_log("Unable to register command: " + command_name);
 }
 
 function ext_init()
 {
-    grumpy_log("Loaded");
+    grumpy.log("Loaded");
     // Register a new command /hello, which calls cmd()
     safe_cmd_reg("hello", "cmd");
     safe_cmd_reg("debug.scrollback", "cmd_print_id");

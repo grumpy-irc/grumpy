@@ -509,7 +509,9 @@ bool ScriptExtension::loadSource(QString source, QString *error)
 
 bool ScriptExtension::executeFunctionAsBool(const QString &function)
 {
-    return this->executeFunction(function, QJSValueList()).toBool();
+    QJSValue result = this->executeFunction(function, QJSValueList());
+    // Exception is returned as an object and every object is true
+    return !result.isError() && result.toBool();
 }
 
 QString ScriptExtension::executeFunctionAsString(const QString &function)
