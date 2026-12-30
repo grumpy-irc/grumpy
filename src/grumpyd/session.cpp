@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QSslSocket>
 #include <QDir>
+#include <QSaveFile>
 #include <QTimer>
 #include <exception>
 #include "../libirc/libirc/serveraddress.h"
@@ -860,18 +861,21 @@ void Session::processInstallScript(QHash<QString, QVariant> parameters)
         return;
     }
 
-    // Try to store this as a file
+    // Client can ask to replace existing script with a new version, without this no script is ever overwritten
+    bool replace = parameters["replace"].toBool();
     QString path = CONF->GetScriptPath() + QDir::separator() + extension_path;
-    if (QFile::exists(path))
+    if (!replace && QFile::exists(path))
     {
         this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, "Script with this name is already located on disk", GP_ERROR);
         return;
     }
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadWrite | QIODevice::Truncate | QIODevice::Text))
+    // Everything is written to a temporary file, which becomes the script only in commit(), that is after it was successfuly loaded.
+    // In all other cases it's deleted and the previous version (if there is any) stays on disk untouched.
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
     {
-        GRUMPY_ERROR("Unable to open " + path + " for writing");
+        GRUMPY_ERROR("Unable to open " + path + " for writing: " + file.errorString());
         this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, "Unable to open " + path + " for writing", GP_ERROR);
         return;
     }
@@ -879,32 +883,62 @@ void Session::processInstallScript(QHash<QString, QVariant> parameters)
     // Scripts are read as UTF-8 when grumpyd starts
     QByteArray data = extension_source.toUtf8();
     // Data are buffered, so a problem with storage can show up in flush
-    bool written = file.write(data) == data.size() && file.flush();
-    QString write_error = file.errorString();
-    file.close();
-    if (!written)
+    if (file.write(data) != data.size() || !file.flush())
     {
-        GRUMPY_ERROR("Unable to write extension source into " + path + ": " + write_error);
-        // Incomplete script must not be loaded next time and it would block another attempt to install it
-        if (!QFile::remove(path))
-            GRUMPY_ERROR("Unable to delete: " + path);
+        GRUMPY_ERROR("Unable to write extension source into " + path + ": " + file.errorString());
         this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, "Unable to write data into " + path + " (storage full?)", GP_ERROR);
         return;
     }
 
-    GRUMPY_LOG("User " + this->loggedUser->GetName() +  " is installing script " + extension_path);
+    GRUMPY_LOG("User " + this->loggedUser->GetName() + " is installing script " + extension_path);
+
+    // Both versions can't be loaded at same time, they usually have the same name
+    QString previous_path, previous_source;
+    ScriptExtension *previous = nullptr;
+    if (replace)
+    {
+        previous = ScriptExtension::GetExtensionByPath(path);
+        // Scripts that were loaded when grumpyd started have only a file name here
+        if (!previous)
+            previous = ScriptExtension::GetExtensionByPath(extension_path);
+    }
+    bool restore = previous != nullptr;
+    if (previous)
+    {
+        previous_path = previous->GetPath();
+        previous_source = previous->GetSource();
+        previous->Unload();
+        delete previous;
+    }
 
     QString error;
     GrumpydScript *ex = new GrumpydScript();
-    if (!ex->LoadSrc(path, extension_source, &error))
+    bool installed = ex->LoadSrc(path, extension_source, &error);
+    if (installed && !file.commit())
     {
-        GRUMPY_ERROR("Unable to load script " + extension_path + ": " + error);
-        this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, error, GP_ERROR);
+        installed = false;
+        error = "Unable to write data into " + path + ": " + file.errorString();
+        ex->Unload();
+    }
+    if (!installed)
+    {
+        GRUMPY_ERROR("Unable to install script " + extension_path + ": " + error);
         delete ex;
-        if (!QFile::remove(path))
+        if (restore)
         {
-            GRUMPY_ERROR("Unable to delete: " + path);
+            QString restore_error;
+            GrumpydScript *restored = new GrumpydScript();
+            if (restored->LoadSrc(previous_path, previous_source, &restore_error))
+            {
+                error += " (previous version of the script was kept)";
+            } else
+            {
+                GRUMPY_ERROR("Unable to load previous version of script " + extension_path + ": " + restore_error);
+                error += " (previous version of the script was kept on disk, but it can't be started: " + restore_error + ")";
+                delete restored;
+            }
         }
+        this->TransferError(GP_CMD_SYS_INSTALL_SCRIPT, error, GP_ERROR);
         return;
     }
 

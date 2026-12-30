@@ -111,11 +111,6 @@ void ScriptForm::on_pushButton_clicked()
     {
         this->ui->textEdit->setEnabled(false);
         this->ui->pushButton->setEnabled(false);
-        if (this->editing)
-        {
-            this->dropRemote();
-            return;
-        }
         this->installRemote();
         return;
     }
@@ -189,30 +184,12 @@ void ScriptForm::ScriptLoaded(const QHash<QString, QVariant> &info)
     this->close();
 }
 
-void ScriptForm::ScriptRm(const QHash<QString, QVariant> &info)
-{
-    if (!info.contains("name"))
-        return;
-    if (info["name"].toString() != this->editingName)
-        return;
-    this->installRemote();
-}
-
 void ScriptForm::showError(QString detail)
 {
     this->ui->pushButton->setText("Save");
     this->ui->pushButton->setEnabled(true);
     this->ui->textEdit->setEnabled(true);
     MessageBox::Error("Error", detail, this);
-}
-
-void ScriptForm::dropRemote()
-{
-    this->ui->pushButton->setText("Removing old script...");
-    connect(this->remoteSession, SIGNAL(Event_ScriptDeleted(const QHash<QString, QVariant>&)), this, SLOT(ScriptRm(const QHash<QString, QVariant>&)));
-    QHash<QString, QVariant> parameters;
-    parameters.insert("name", this->editingName);
-    this->remoteSession->SendProtocolCommand(GP_CMD_SYS_UNINST_SCRIPT, parameters);
 }
 
 void ScriptForm::installRemote()
@@ -234,9 +211,13 @@ void ScriptForm::installRemote()
         return;
     }
     QString source = this->ui->textEdit->toPlainText();
-    connect(this->remoteSession, SIGNAL(Event_ScriptInstalled(const QHash<QString, QVariant>&)), this, SLOT(ScriptLoaded(const QHash<QString, QVariant>&)));
+    connect(this->remoteSession, SIGNAL(Event_ScriptInstalled(const QHash<QString, QVariant>&)), this, SLOT(ScriptLoaded(const QHash<QString, QVariant>&)), Qt::UniqueConnection);
     QHash<QString, QVariant> parameters;
     parameters.insert("path", QVariant(path));
     parameters.insert("source", QVariant(source));
+    // The old version must not be removed first, grumpyd may refuse the new one. If it doesn't know this parameter
+    // it refuses to overwrite the script, so that nothing is lost either.
+    if (this->editing)
+        parameters.insert("replace", QVariant(true));
     this->remoteSession->SendProtocolCommand(GP_CMD_SYS_INSTALL_SCRIPT, parameters);
 }
