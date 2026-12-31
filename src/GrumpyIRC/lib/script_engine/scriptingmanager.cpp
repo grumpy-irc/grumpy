@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2019
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "scriptingmanager.h"
 #include "../messagebox.h"
@@ -254,7 +254,7 @@ void ScriptingManager::deleteSelectSc()
     if (selected.isEmpty())
         return;
 
-    if (MessageBox::Question("scr", "Delete files", "Are you sure you want to permanently delete selected files?", this) == MessageBoxResponse_No)
+    if (MessageBox::Question("scr", "Delete files", "Are you sure you want to permanently delete selected files?", this) != MessageBoxResponse_Yes)
         return;
 
     if (this->remoteSession != nullptr)
