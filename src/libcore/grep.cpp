@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2020
+// Copyright (c) Petr Bena 2020 - 2026
 
 #include <QObject>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -19,6 +19,43 @@
 #include "grep.h"
 
 using namespace GrumpyIRC;
+
+//! Returns the text with every match in it being bold and red
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+static QString highlightMatches(const QRegularExpression &regexp, const QString &text)
+#else
+static QString highlightMatches(const QRegExp &regexp, const QString &text)
+#endif
+{
+    // Bold is between the color and text, so that a text which starts with a number can't become a part of the color. Color must have
+    // 2 digits for the same reason.
+    const QString begin = QString(QChar(3)) + "04" + QChar(2);
+    const QString end = QString(QChar(3)) + QChar(2);
+    QString result;
+    int position = 0;
+    int last = 0;
+    while (position <= text.size())
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const QRegularExpressionMatch match = regexp.match(text, position);
+        const int start = static_cast<int>(match.capturedStart());
+        const int length = static_cast<int>(match.capturedLength());
+#else
+        const int start = regexp.indexIn(text, position);
+        const int length = regexp.matchedLength();
+#endif
+        if (start < 0)
+            break;
+        // Expression can also match an empty text
+        if (length > 0)
+        {
+            result += text.mid(last, start - last) + begin + text.mid(start, length) + end;
+            last = start + length;
+        }
+        position = start + qMax(1, length);
+    }
+    return result + text.mid(last);
+}
 
 GREP::GREP(QString regex, bool case_sensitive)
 {
@@ -73,17 +110,7 @@ QList<ScrollbackItem> GREP::Exec(QList<ScrollbackItem> buff)
         {
             if (this->Highlight)
             {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-                QStringList strings = regexp.match(original_text).capturedTexts();
-#else
-                QStringList strings = regexp.capturedTexts();
-#endif
-
-                // Highlight each matched part
-                foreach (QString matched_text, strings)
-                    original_text.replace(matched_text, QString((char)2) + QString((char)3) + "4" + matched_text + QString((char)3) + QString((char)2));
-
-                item.SetText(original_text);
+                item.SetText(highlightMatches(regexp, original_text));
             }
             // we got results, append the context buffer here
             results.append(context_buffer);
@@ -92,7 +119,7 @@ QList<ScrollbackItem> GREP::Exec(QList<ScrollbackItem> buff)
             remaining_buffer = this->Context;
         } 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        else if (regexp.match(item.GetUser().GetNick()).hasMatch())
+        else if (this->MatchNick && regexp.match(item.GetUser().GetNick()).hasMatch())
 #else
         else if (this->MatchNick && regexp.indexIn(item.GetUser().GetNick()) != -1)
 #endif

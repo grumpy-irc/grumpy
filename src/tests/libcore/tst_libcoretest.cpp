@@ -17,6 +17,8 @@
 #include "../../libirc/libirc/serveraddress.h"
 #include "../../libirc/libircclient/network.h"
 #include "../../libcore/grumpyscript.h"
+#include "../../libcore/grep.h"
+#include "../../libirc/libircclient/user.h"
 #include <QTemporaryDir>
 
 class LibcoreTest : public QObject
@@ -46,6 +48,8 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCaseGrep_data();
+        void testCaseGrep();
         void testCaseBacklog();
         void testCaseScriptApi();
         void testCasePaths();
@@ -623,6 +627,42 @@ void LibcoreTest::testCaseBacklog()
     QCOMPARE(client.GetItems().first().GetText(), QString("3"));
     QCOMPARE(client.GetItems().last().GetText(), QString("5"));
     QCOMPARE(client.GetSITotalCount(), static_cast<scrollback_id_t>(3));
+}
+
+void LibcoreTest::testCaseGrep_data()
+{
+    // Highlighted text is between < and >
+    QTest::addColumn<QString>("regex");
+    QTest::addColumn<bool>("match_nick");
+    QTest::addColumn<QString>("output");
+    QTest::newRow("word") << "text" << false << "this is a <text> 4 you";
+    QTest::newRow("more matches") << "is" << false << "th<is> <is> a text 4 you";
+    QTest::newRow("group") << "(te)xt" << false << "this is a <text> 4 you";
+    QTest::newRow("empty group") << "text(x*)" << false << "this is a <text> 4 you";
+    QTest::newRow("unused group") << "(nothing)|text" << false << "this is a <text> 4 you";
+    QTest::newRow("number") << "4" << false << "this is a text <4> you";
+    QTest::newRow("empty match") << "x*" << false << "this is a te<x>t 4 you";
+    QTest::newRow("start and end") << "^t|u$" << false << "<t>his is a text 4 yo<u>";
+    QTest::newRow("no match") << "bob" << false << "";
+    QTest::newRow("nick") << "bob" << true << "this is a text 4 you";
+}
+
+void LibcoreTest::testCaseGrep()
+{
+    using namespace GrumpyIRC;
+    QFETCH(QString, regex);
+    QFETCH(bool, match_nick);
+    QFETCH(QString, output);
+    libircclient::User user;
+    user.SetNick("bob");
+    GREP grep(regex);
+    grep.MatchNick = match_nick;
+    const QList<ScrollbackItem> result = grep.Exec(QList<ScrollbackItem>() << ScrollbackItem("this is a text 4 you", ScrollbackItemType_Message, user));
+    QCOMPARE(static_cast<int>(result.size()), output.isEmpty() ? 0 : 1);
+    if (output.isEmpty())
+        return;
+    output.replace("<", "\x03" "04\x02").replace(">", "\x03\x02");
+    QCOMPARE(result.first().GetText(), output);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)
