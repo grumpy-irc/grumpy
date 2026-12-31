@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef CHANNELWIN_H
 #define CHANNELWIN_H
@@ -17,6 +17,7 @@
 #include <libcore/grumpyobject.h>
 #include <libcore/definitions.h>
 
+#include <QDateTime>
 #include <QList>
 #include <QCheckBox>
 #include <QDialog>
@@ -65,8 +66,10 @@ namespace GrumpyIRC
             bool updateTopic;
             QList<QCheckBox*> checkBoxesMode;
             NetworkSession *_ns;
-            libircclient::Network *_network;
-            libircclient::Channel *_channel;
+            // Don't keep pointers to channel or network here, these get deleted when we leave the channel or disconnect
+            QString channelName;
+            QString topicUser;
+            QDateTime topicTime;
             Ui::ChannelWin *ui;
     };
 }

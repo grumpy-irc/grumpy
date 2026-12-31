@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <QMenu>
 
@@ -33,8 +33,9 @@ ChannelWin::ChannelWin(NetworkSession *session, libircclient::Network *network, 
     this->ignore = true;
     this->_ns = session;
     this->updateTopic = false;
-    this->_network = network;
-    this->_channel = channel;
+    this->channelName = channel->GetName();
+    this->topicUser = channel->GetTopicUser();
+    this->topicTime = channel->GetTopicTime();
     this->ui->plainTextEdit->setPlainText(channel->GetTopic());
     this->topic();
     this->setWindowTitle(channel->GetName());
@@ -50,7 +51,7 @@ ChannelWin::ChannelWin(NetworkSession *session, libircclient::Network *network, 
     this->ui->tableWidget->setColumnWidth(0, 60);
     this->ui->tableWidget->setColumnWidth(1, 500);
     //this->ui->tableWidget->setVerticalScrollMode(Q);
-    QHash<char, QString> mode_help = libircclient::NetworkModeHelp::GetChannelModeHelp(this->_network->GetServerVersion());
+    QHash<char, QString> mode_help = libircclient::NetworkModeHelp::GetChannelModeHelp(network->GetServerVersion());
 
     int row = 0;
     foreach (char mode, network->GetCModes())
@@ -145,9 +146,9 @@ ChannelWin::~ChannelWin()
 void GrumpyIRC::ChannelWin::on_pushButton_clicked()
 {
     if (this->updateTopic)
-        this->_ns->SendRaw(((ScrollbackFrame*)this->parent())->GetScrollback(), "TOPIC " + this->_channel->GetName() + " :" + this->ui->plainTextEdit->toPlainText());
+        this->_ns->SendRaw(((ScrollbackFrame*)this->parent())->GetScrollback(), "TOPIC " + this->channelName + " :" + this->ui->plainTextEdit->toPlainText());
     if (!this->chanmode->IsEmpty())
-        this->_ns->SendRaw(((ScrollbackFrame*)this->parent())->GetScrollback(), "MODE " + this->_channel->GetName() + " " + this->chanmode->ToString());
+        this->_ns->SendRaw(((ScrollbackFrame*)this->parent())->GetScrollback(), "MODE " + this->channelName + " " + this->chanmode->ToString());
     this->close();
 }
 
@@ -190,7 +191,7 @@ void GrumpyIRC::ChannelWin::on_tableWidget_2_customContextMenuRequested(const QP
         if (!CONF->Batches())
         {
             foreach (QString ban, lx)
-                script_code += "MODE " + this->_channel->GetName() + " -b " + ban + " \n";
+                script_code += "MODE " + this->channelName + " -b " + ban + " \n";
         } else
         {
             while (!lx.isEmpty())
@@ -206,7 +207,7 @@ void GrumpyIRC::ChannelWin::on_tableWidget_2_customContextMenuRequested(const QP
                     parameters += lx.at(0) + " ";
                     lx.removeAt(0);
                 }
-                script_code += "MODE " + this->_channel->GetName() + " " + mode + " " + parameters.trimmed() + "\n";
+                script_code += "MODE " + this->channelName + " " + mode + " " + parameters.trimmed() + "\n";
             }
         }
         ScriptWin *script_window = new ScriptWin(this->parentFrame);
@@ -247,6 +248,6 @@ QList<int> ChannelWin::selected_bx()
 
 void ChannelWin::topic()
 {
-    this->ui->groupBox->setTitle("Topic set by " + this->_channel->GetTopicUser() + " at " + this->_channel->GetTopicTime().toString()
+    this->ui->groupBox->setTitle("Topic set by " + this->topicUser + " at " + this->topicTime.toString()
                                    + " (" + QString::number(this->ui->plainTextEdit->toPlainText().size()) + ")");
 }
