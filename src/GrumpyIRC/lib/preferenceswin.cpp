@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <libcore/definitions.h>
 #include <algorithm>  // Add at top with other includes
@@ -482,8 +482,12 @@ void GrumpyIRC::PreferencesWin::on_pushButtonRemoveSkin_clicked()
     if (this->highlighted_skin->IsDefault())
         return;
 
+    const bool is_current = this->highlighted_skin == Skin::GetCurrent();
     delete this->highlighted_skin;
     this->highlighted_skin = nullptr;
+    // All windows need to be switched to default skin
+    if (is_current)
+        MainWindow::Main->UpdateSkin();
     this->updateSkin();
 }
 

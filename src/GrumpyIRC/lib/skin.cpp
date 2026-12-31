@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "skin.h"
 #include <QFontDatabase>
@@ -61,6 +61,9 @@ Skin::Skin()
 
 Skin::~Skin()
 {
+    // Next call of GetCurrent() will switch to default skin
+    if (Skin::Current == this)
+        Skin::Current = nullptr;
     Skin::SkinList.removeAll(this);
 }
 
