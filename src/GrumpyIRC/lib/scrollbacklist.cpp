@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2020
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "mainwindow.h"
 #include "scrollbacklist.h"
@@ -149,6 +149,9 @@ void ScrollbackList::OnUpdate()
                 // This is a disconnected network most likely, let's reconnect it
                 if (!scrollback->GetSession())
                     return;
+                if (scrollback->GetSession()->GetType() == SessionType_Grumpyd &&
+                    static_cast<GrumpydSession*>(scrollback->GetSession())->IsReconnectedByServer(scrollback))
+                    continue;
                 // Reconnect the network if we want to do that
                 if (scrollback->GetSession()->IsAutoreconnect(scrollback))
                 {

@@ -32,6 +32,10 @@
 
 using namespace GrumpyIRC;
 
+// Seconds to wait before a network is automatically connected again
+#define RECONNECT_DELAY         20
+#define RECONNECT_DELAY_MAX     600
+
 //! Get rid of everything what was created for a network that we failed to open
 static void DropFailedNetwork(SyncableIRCSession *session, VirtualScrollback *window, User *owner)
 {
@@ -131,6 +135,7 @@ void SyncableIRCSession::Connect(libircclient::Network *Network)
 
 void SyncableIRCSession::Connect()
 {
+    this->reconnectTimer.stop();
     this->prepareConnection();
     delete this->network;
     libirc::ServerAddress server(this->_hostname, this->_ssl, this->_port, this->_nick, this->_password);
@@ -228,18 +233,86 @@ void SyncableIRCSession::RequestReconnect(Scrollback *scrollback)
         this->Connect();
         return;
     }
+    this->reconnectTimer.stop();
     IRCSession::RequestReconnect(scrollback);
 }
 
 void SyncableIRCSession::RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete)
 {
+    const bool reconnect = this->_autoReconnect;
+    this->reconnectTimer.stop();
     IRCSession::RequestDisconnect(scrollback, reason, auto_delete);
+    // User doesn't want this network to be connected anymore
+    if (reconnect)
+        this->updateAutoreconnect();
     // Sync scrollbacks with the clients (at least the dead parameter must be changed)
     foreach (Scrollback *sx, this->users)
         ((VirtualScrollback*)sx)->PartialSync();
     foreach (Scrollback *sx, this->channels)
         ((VirtualScrollback*)sx)->PartialSync();
     ((VirtualScrollback*)this->systemWindow)->PartialSync();
+}
+
+void SyncableIRCSession::Shutdown(const QString &reason)
+{
+    const bool reconnect = this->_autoReconnect;
+    this->_autoReconnect = false;
+    this->RequestDisconnect(nullptr, reason, false);
+    this->_autoReconnect = reconnect;
+}
+
+void SyncableIRCSession::SetAutoreconnect(Scrollback *scrollback, bool reconnect)
+{
+    if (this->_autoReconnect == reconnect)
+        return;
+    IRCSession::SetAutoreconnect(scrollback, reconnect);
+    this->updateAutoreconnect();
+    if (!reconnect)
+        this->reconnectTimer.stop();
+    this->scheduleReconnect();
+}
+
+void SyncableIRCSession::SetStoredAutoreconnect(bool reconnect)
+{
+    this->_autoReconnect = reconnect;
+    this->scheduleReconnect();
+}
+
+void SyncableIRCSession::updateAutoreconnect()
+{
+    this->Save();
+    Session *session = this->owner->GetAnyGPSession();
+    if (!session)
+        return;
+    QHash<QString, QVariant> parameters;
+    parameters.insert("network_id", QVariant(this->GetSID()));
+    parameters.insert("auto_reconnect", QVariant(this->_autoReconnect));
+    session->SendToEverySession(GP_CMD_NETWORK_RESYNC, parameters);
+}
+
+void SyncableIRCSession::scheduleReconnect()
+{
+    if (!this->_autoReconnect || this->reconnectTimer.isActive() || this->IsConnected())
+        return;
+    this->reconnectTimer.start(this->reconnectDelay * 1000);
+    this->reconnectDelay = qMin(this->reconnectDelay * 2, RECONNECT_DELAY_MAX);
+}
+
+void SyncableIRCSession::OnReconnect()
+{
+    // User can be locked now
+    if (!this->_autoReconnect || this->IsConnected() || !this->owner->IsAuthorized(PRIVILEGE_USE_IRC))
+        return;
+    // Exceptions can't pass through Qt
+    try
+    {
+        this->Connect();
+    } catch (Exception *ex)
+    {
+        GRUMPY_ERROR("Unable to reconnect network " + this->GetHostname() + " of user " + this->owner->GetName() + ": " + ex->GetMessage());
+        delete ex;
+        this->scheduleReconnect();
+    }
 }
 
 Scrollback *SyncableIRCSession::GetScrollbackForUser(QString user)
@@ -365,6 +438,12 @@ void SyncableIRCSession::SetDisconnected()
     foreach (Scrollback *sx, this->channels)
         ((VirtualScrollback*)sx)->PartialSync();
     ((VirtualScrollback*)this->systemWindow)->PartialSync();
+}
+
+void SyncableIRCSession::SetDead()
+{
+    IRCSession::SetDead();
+    this->scheduleReconnect();
 }
 
 void SyncableIRCSession::connInternalSocketSignals()
@@ -534,6 +613,7 @@ void SyncableIRCSession::OnTopicInfo(libircclient::Parser *px, libircclient::Cha
 void SyncableIRCSession::OnWelcome(libircclient::Parser *px)
 {
     IRCSession::OnWelcome(px);
+    this->reconnectDelay = RECONNECT_DELAY;
     // Server doesn't know about this yet
     this->owner->ApplyAway(this);
 }
@@ -724,6 +804,9 @@ void SyncableIRCSession::post_init()
     if (!this->owner)
         throw new NullPointerException("this->owner", BOOST_CURRENT_FUNCTION);
     this->IgnoredNums = this->owner->GetConfiguration()->IgnoredNums();
+    this->reconnectDelay = RECONNECT_DELAY;
+    this->reconnectTimer.setSingleShot(true);
+    connect(&this->reconnectTimer, SIGNAL(timeout()), this, SLOT(OnReconnect()));
 }
 
 QString SyncableIRCSession::getDefaultNick() const

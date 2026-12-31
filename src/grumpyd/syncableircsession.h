@@ -16,6 +16,7 @@
 #include "../libirc/libircclient/mode.h"
 #include "../libirc/libircclient/network.h"
 #include "../libcore/ircsession.h"
+#include <QTimer>
 
 namespace GrumpyIRC
 {
@@ -42,6 +43,11 @@ namespace GrumpyIRC
             void Resync(QHash<QString, QVariant> network);
             void RequestReconnect(Scrollback *scrollback) override;
             void RequestDisconnect(Scrollback *scrollback, QString reason, bool auto_delete) override;
+            //! Disconnect because grumpyd is being terminated, settings of the network are not changed
+            void Shutdown(const QString &reason);
+            void SetAutoreconnect(Scrollback *scrollback, bool reconnect) override;
+            //! Set a value that was loaded from storage, network is going to be connected soon if it's enabled
+            void SetStoredAutoreconnect(bool reconnect);
             void RegisterScrollback(Scrollback *scrollback);
             Scrollback *GetScrollbackForUser(QString user) override;
             void SetHostname(const QString &text);
@@ -63,6 +69,7 @@ namespace GrumpyIRC
         protected:
             Configuration *GetConfiguration() override;
             void SetDisconnected() override;
+            void SetDead() override;
             void connInternalSocketSignals() override;
             void free() override;
         //signals:
@@ -92,7 +99,13 @@ namespace GrumpyIRC
             void OnUserAwayStatusChange(libircclient::Parser *px, libircclient::Channel *ch, libircclient::User *ux) override;
             void OnServer_ISUPPORT(libircclient::Parser *px);
             void OnMessage(libircclient::Parser *px) override;
+        private slots:
+            void OnReconnect();
         private:
+            //! Try to connect this network again after some time, unless it's connected or user doesn't want that
+            void scheduleReconnect();
+            //! Store the autoreconnect option and inform all clients
+            void updateAutoreconnect();
             void post_init();
             QString getDefaultNick() const;
             void rmScrollback(Scrollback *scrollback) override;
@@ -104,6 +117,9 @@ namespace GrumpyIRC
             //! There is no nick for this network, so the one from user's configuration is used
             bool usingDefaultNick = false;
             libircclient::Encoding encoding = libircclient::EncodingDefault;
+            QTimer reconnectTimer;
+            //! Seconds, it's getting longer with every failed attempt
+            int reconnectDelay;
             //! Record in database is outdated
             bool unsaved = false;
             //! User who owns this session

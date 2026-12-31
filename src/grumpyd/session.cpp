@@ -346,7 +346,11 @@ void Session::processCommand(QHash<QString, QVariant> parameters)
         this->TransferError(GP_CMD_RAW, "Not connected", GP_EIRCNOTCONN);
         return;
     }
-    irc->GetNetwork()->TransferRaw(rx);
+    libircclient::Priority priority = libircclient::Priority_Normal;
+    if (parameters.contains("priority"))
+        priority = static_cast<libircclient::Priority>(qBound(static_cast<int>(libircclient::Priority_Low), parameters["priority"].toInt(),
+                                                              static_cast<int>(libircclient::Priority_RealTime)));
+    irc->GetNetwork()->TransferRaw(rx, priority);
 }
 
 void Session::processNew(QHash<QString, QVariant> info)
@@ -1082,6 +1086,8 @@ void Session::processPacket(gp_command_t text, const QHash<QString, QVariant> &p
             if (CONF->Init)
                 params.insert("initial_setup", true);
             params.insert("authentication_required", QVariant(!CONF->Init));
+            // Clients don't need to reconnect IRC networks
+            params.insert("auto_reconnect", true);
             // For now we show uptime to everyone who connects, maybe limit this to admins only in future
             QDateTime uptime = CONF->GetConfiguration()->GetStartupDateTime();
             int days, hours, minutes, seconds;
@@ -1117,6 +1123,9 @@ void Session::processPacket(gp_command_t text, const QHash<QString, QVariant> &p
             break;
         case GP_CMD_RECONNECT:
             this->processReconnect(parameters);
+            break;
+        case GP_CMD_AUTORECONNECT:
+            this->processAutoreconnect(parameters);
             break;
         case GP_CMD_SCROLLBACK_PARTIAL_RESYNC:
             this->processResync(parameters);
@@ -1378,6 +1387,23 @@ void Session::processReconnect(QHash<QString, QVariant> parameters)
     }
 
     irc->Connect();
+}
+
+void Session::processAutoreconnect(QHash<QString, QVariant> parameters)
+{
+    if (!this->IsAuthorized(PRIVILEGE_USE_IRC))
+    {
+        this->PermissionDeny(GP_CMD_AUTORECONNECT);
+        return;
+    }
+
+    SyncableIRCSession *irc = this->loggedUser->GetSIRCSession(parameters["network_id"].toUInt());
+    if (!irc)
+    {
+        this->TransferError(GP_CMD_AUTORECONNECT, "Network not found", GP_ENETWORKNOTFOUND);
+        return;
+    }
+    irc->SetAutoreconnect(nullptr, parameters["enabled"].toBool());
 }
 
 void Session::processOptions(QHash<QString, QVariant> parameters)

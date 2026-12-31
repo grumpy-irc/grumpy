@@ -529,13 +529,27 @@ void GrumpydSession::SetAutoreconnect(Scrollback *scrollback, bool reconnect)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
     if (scrollback == this->systemWindow)
+    {
         this->AutoReconnect = reconnect;
+        return;
+    }
 
     IRCSession *ircs = this->GetSessionFromWindow(scrollback);
     if (!ircs)
         return;
 
-    return ircs->SetAutoreconnect(scrollback, reconnect);
+    ircs->SetAutoreconnect(scrollback, reconnect);
+    if (!this->serverReconnects || !this->IsConnected())
+        return;
+    QHash<QString, QVariant> parameters;
+    parameters.insert("network_id", QVariant(ircs->GetSID()));
+    parameters.insert("enabled", QVariant(reconnect));
+    this->gp->SendProtocolCommand(GP_CMD_AUTORECONNECT, parameters);
+}
+
+bool GrumpydSession::IsReconnectedByServer(Scrollback *scrollback)
+{
+    return this->serverReconnects && scrollback != this->systemWindow;
 }
 
 void GrumpydSession::SetAway(QString reason)
@@ -813,7 +827,7 @@ void GrumpydSession::OnIncomingCommand(gp_command_t text, const QHash<QString, Q
         default:
         {
             QHash<QString, QVariant> params;
-            params.insert("source", text);
+            params.insert("unrecognized", QVariant(text));
             this->gp->SendProtocolCommand(GP_CMD_UNKNOWN, params);
             this->systemWindow->InsertText("Unknown command from grumpyd " + QString::number(text), ScrollbackItemType_SystemError);
         }
@@ -934,10 +948,15 @@ void GrumpydSession::processULSync(const QHash<QString, QVariant> &hash)
 void GrumpydSession::processNetworkResync(const QHash<QString, QVariant> &hash)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
-    if (!hash.contains("network_id") || !hash.contains("network"))
+    if (!hash.contains("network_id"))
         return;
     IRCSession *session = this->GetSession(hash["network_id"].toUInt());
     if (!session)
+        return;
+    // It's not a part of network structure
+    if (hash.contains("auto_reconnect"))
+        session->SetAutoreconnect(nullptr, hash["auto_reconnect"].toBool());
+    if (!hash.contains("network"))
         return;
 
     QHash<QString, QVariant> network = hash["network"].toHash();
@@ -1328,6 +1347,7 @@ void GrumpydSession::processHello(const QHash<QString, QVariant> &parameters)
         return;
     }
     this->systemWindow->InsertText("Received HELLO from remote system, version of server is: " + parameters["version"].toString());
+    this->serverReconnects = parameters["auto_reconnect"].toBool();
     if (parameters.contains("uptime"))
         this->systemWindow->InsertText("Uptime: " + parameters["uptime"].toString());
     if (initial_setup)
@@ -1373,6 +1393,8 @@ void GrumpydSession::processQuit(const QHash<QString, QVariant> &parameters)
     if (!session)
         return;
 
+    // This was requested by user, so it must not be connected again
+    session->SetAutoreconnect(nullptr, false);
     // Let's flag everything disconnected
     foreach (Scrollback *sb, session->GetScrollbacks())
         sb->SetDead(true);

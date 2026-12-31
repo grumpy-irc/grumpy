@@ -205,7 +205,7 @@ void User::closeEverything()
     this->sessions.clear();
     foreach (SyncableIRCSession *session, irc)
     {
-        session->RequestDisconnect(nullptr, this->conf->GetValueAsString("quit_message"), false);
+        session->Shutdown(this->conf->GetValueAsString("quit_message"));
         delete session;
     }
 
@@ -225,7 +225,7 @@ void User::DisconnectAllGrumpySessions()
 void User::DisconnectAllIRCSessions()
 {
     foreach (SyncableIRCSession *session, this->sessions)
-        session->RequestDisconnect(nullptr, this->GetConfiguration()->GetValueAsString("quit_message"), false);
+        session->Shutdown(this->GetConfiguration()->GetValueAsString("quit_message"));
 }
 
 void User::SetRole(Role *rx)

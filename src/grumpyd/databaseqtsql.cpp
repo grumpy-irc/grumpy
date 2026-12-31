@@ -130,7 +130,7 @@ void DatabaseQtSQL::LoadUsers()
 
 void DatabaseQtSQL::LoadSessions()
 {
-    QSqlQuery networks = this->db.exec("SELECT id, network_id, user_id, hostname, port, ssl, nick, ident, system_id, password, scrollback_list, name, encoding FROM networks ORDER BY id;");
+    QSqlQuery networks = this->db.exec("SELECT id, network_id, user_id, hostname, port, ssl, nick, ident, system_id, password, scrollback_list, name, encoding, autoreconnect FROM networks ORDER BY id;");
 
     if (!networks.isActive())
         throw new Exception("Unable to load networks from db: " + networks.lastError().text(), BOOST_CURRENT_FUNCTION);
@@ -203,6 +203,7 @@ void DatabaseQtSQL::LoadSessions()
         session->SetPort(networks.value(4).toInt());
         session->SetName(networks.value(11).toString());
         session->SetEncoding(libircclient::Network::EncodingFromInt(networks.value(12).toInt()));
+        session->SetStoredAutoreconnect(Generic::Int2Bool(networks.value(13).toInt()));
         if (lnid < nid)
             lnid = nid;
         user->RegisterSession(session);
@@ -362,7 +363,7 @@ void DatabaseQtSQL::StoreNetwork(IRCSession *session)
     query.bindValue(":8", QVariant(sx->GetPassword()));
     query.bindValue(":9", QVariant(sx->GetSystemWindow()->GetOriginalID()));
     query.bindValue(":10", QVariant(ListToString(sx->GetScrollbacks())));
-    query.bindValue(":11", false);
+    query.bindValue(":11", sx->IsAutoreconnect(nullptr));
     query.bindValue(":12", false);
     query.bindValue(":13", false);
     query.bindValue(":14", QVariant(sx->GetName()));
@@ -664,11 +665,12 @@ void DatabaseQtSQL::RemoveScrollback(User *owner, Scrollback *sx)
 void DatabaseQtSQL::UpdateNetwork(IRCSession *session)
 {
     QSqlQuery sql(this->db);
-    sql.prepare("UPDATE networks SET scrollback_list = :1, nick = :2 WHERE network_id = :3 AND user_id = :4;");
+    sql.prepare("UPDATE networks SET scrollback_list = :1, nick = :2, autoreconnect = :5 WHERE network_id = :3 AND user_id = :4;");
     sql.bindValue(":1", QVariant(ListToString(session->GetScrollbacks())));
     sql.bindValue(":2", QVariant(((SyncableIRCSession*)session)->GetStoredNick()));
     sql.bindValue(":3", QVariant(session->GetSID()));
     sql.bindValue(":4", QVariant((((SyncableIRCSession*)session))->GetOwner()->GetID()));
+    sql.bindValue(":5", session->IsAutoreconnect(nullptr));
     if (!sql.exec())
         throw new Exception("SQL: " + sql.lastError().text(), BOOST_CURRENT_FUNCTION);
 }

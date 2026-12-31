@@ -93,6 +93,7 @@
 #define GP_CMD_STORAGE_DEL                 34
 #define GP_CMD_AWAY                        35 // Change status
 #define GP_CMD_HIDE_SB                     36 // Toggle hide status of a scrollback
+#define GP_CMD_AUTORECONNECT               37 // Turn automatic reconnecting of a network on or off
 #define GP_CMD_SYS_LIST_USER               40 // List grumpyd users
 #define GP_CMD_SYS_CREATE_USER             41 // Create a new user
 #define GP_CMD_SYS_REMOVE_USER             42 // Removes a user
@@ -186,6 +187,9 @@ namespace GrumpyIRC
             void Connect();
             bool IsAutoreconnect(Scrollback *scrollback) override;
             void SetAutoreconnect(Scrollback *scrollback, bool reconnect) override;
+            //! Returns true if this window belongs to IRC network that is reconnected by grumpyd, so that client must not do that. Older
+            //! versions of grumpyd don't support this.
+            bool IsReconnectedByServer(Scrollback *scrollback);
             void SetAway(QString reason) override;
             void UnsetAway() override;
             void RequestSniffer(IRCSession *session);
@@ -270,6 +274,8 @@ namespace GrumpyIRC
             QHash<unsigned int, QList<NetworkSniffer_Item>> snifferCache;
             QHash<unsigned int, QDateTime> snifferCacheLastUpdate;
             bool AutoReconnect;
+            //! Grumpyd is able to reconnect IRC networks
+            bool serverReconnects = false;
             QDateTime syncInit;
             QList<unsigned int> processedMessages;
             QDateTime lastScriptListUpdate;

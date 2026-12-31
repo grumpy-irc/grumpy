@@ -82,6 +82,7 @@ namespace GrumpyIRC
             void processSetup(QHash<QString, QVariant> parameters);
             void processResync(QHash<QString, QVariant> parameters);
             void processReconnect(QHash<QString, QVariant> parameters);
+            void processAutoreconnect(QHash<QString, QVariant> parameters);
             void processOptions(QHash<QString, QVariant> parameters);
             void processRemove(QHash<QString, QVariant> parameters);
             void processPBResync(QHash<QString, QVariant> parameters);
