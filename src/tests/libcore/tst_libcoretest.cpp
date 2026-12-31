@@ -36,6 +36,7 @@ class LibcoreTest : public QObject
         void testCaseSplitMessage_data();
         void testCaseSplitMessage();
         void testCaseSplitMessageParts();
+        void testCaseCommandNames();
 };
 
 // Self-signed certificate for irc.example.org
@@ -276,6 +277,54 @@ void LibcoreTest::testCaseSplitMessageParts()
     // Composed character is moved to next message as a whole
     const QString composed = QString::fromUtf8("\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x92\xBB");
     QCOMPARE(CommandProcessor::SplitMessage(QString(35, 'a') + composed + QString(20, 'b'), 40, 10), Parts() << QString(35, 'a') << composed + QString(20, 'b'));
+}
+
+static QString last_parameters;
+
+static int testCommand(GrumpyIRC::SystemCommand *command, GrumpyIRC::CommandArgs args)
+{
+    Q_UNUSED(command);
+    last_parameters = args.ParameterLine;
+    return 0;
+}
+
+void LibcoreTest::testCaseCommandNames()
+{
+    using namespace GrumpyIRC;
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    Core core;
+    core.InitCfg(home.path());
+    CommandProcessor *processor = core.GetCommandProcessor();
+    processor->RegisterCommand(new SystemCommand("Ut.First", testCommand));
+    QVERIFY(processor->Exists("ut.first"));
+    QVERIFY(processor->Exists("UT.FIRST"));
+
+    // Commands and parameters used by alias
+    processor->RegisterAlias("MyAlias", "UT.first Some Text");
+    processor->RegisterAlias("Second", "myALIAS");
+    QVERIFY(processor->Exists("myalias"));
+    foreach (const QString &command, QStringList() << "myalias" << "MyAlias" << "SECOND")
+    {
+        last_parameters.clear();
+        QCOMPARE(processor->ProcessItem("/" + command + " And More", nullptr), 0);
+        QCOMPARE(last_parameters, QString("Some Text And More"));
+    }
+    processor->UnregisterAlias("MYalias");
+    QVERIFY(!processor->Exists("MyAlias"));
+    QCOMPARE(processor->GetAList().size(), 1);
+
+    // Script can't register a command which already exists, no matter of case, but it must not crash
+    QString source = testScript("ut_script", "return !grumpy.register_cmd(\"UT.first\", \"f\") && !grumpy.register_cmd(\"SeconD\", \"f\") && "
+                                             "grumpy.register_cmd(\"Ut.Own\", \"f\") && !grumpy.register_cmd(\"ut.OWN\", \"f\");");
+    QString error;
+    ScriptExtension *script = new ScriptExtension();
+    QVERIFY2(script->LoadSrc("ut.js", source, &error), qPrintable(error));
+    QVERIFY(processor->Exists("ut.own"));
+    script->Unload();
+    delete script;
+    QVERIFY(!processor->Exists("ut.own"));
+    QVERIFY(processor->Exists("ut.first"));
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

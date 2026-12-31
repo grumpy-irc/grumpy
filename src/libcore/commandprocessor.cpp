@@ -183,20 +183,22 @@ QList<QString> GrumpyIRC::CommandProcessor::GetAList()
 
 bool GrumpyIRC::CommandProcessor::Exists(const QString& name) const
 {
-    return this->commandList.contains(name) || this->aliasList.contains(name);
+    QString lower_name = name.toLower();
+    return this->commandList.contains(lower_name) || this->aliasList.contains(lower_name);
 }
 
 void GrumpyIRC::CommandProcessor::RegisterAlias(const QString& name, const QString& target)
 {
-    if (this->aliasList.contains(name))
+    // Names of commands are not case sensitive
+    QString lower_name = name.toLower();
+    if (this->aliasList.contains(lower_name))
         return;
-    this->aliasList.insert(name, target);
+    this->aliasList.insert(lower_name, target);
 }
 
 void CommandProcessor::UnregisterAlias(const QString& name)
 {
-    if (this->aliasList.contains(name))
-        this->aliasList.remove(name);
+    this->aliasList.remove(name.toLower());
 }
 
 int CommandProcessor::ProcessItem(QString command, Scrollback *scrollback)
@@ -238,6 +240,8 @@ int CommandProcessor::ProcessItem(QString command, Scrollback *scrollback)
                     temp1 = command_name.mid(command_name.indexOf(" ") + 1) + " " + temp1;
                 command_name = command_name.mid(0, command_name.indexOf(" "));
             }
+            // Target of alias can be written in any case, but that must not affect its parameters
+            command_name = command_name.toLower();
         }
         if (!temp1.isEmpty())
         {
