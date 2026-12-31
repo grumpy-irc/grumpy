@@ -42,7 +42,8 @@ namespace GrumpyIRC
 #define GRUMPY_PROFILER_PRINT_TIME(function)
 #define GRUMPY_PROFILER_RESET
 #define GRUMPY_PROFILER_TIME 0
-#define GRUMPY_PROFILER_INCRCALL
+// This must have a parameter, otherwise the name of function would be created on every call even if profiler is disabled
+#define GRUMPY_PROFILER_INCRCALL(function)
 
 #endif
 
