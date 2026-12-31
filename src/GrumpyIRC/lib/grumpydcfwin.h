@@ -41,6 +41,7 @@ namespace GrumpyIRC
             void on_buttonBox_accepted();
             void on_tabWidget_currentChanged(int index);
             void OnRefresh();
+            void OnSessionDeleted();
             void on_tableUser_customContextMenuRequested(const QPoint &position);
 
         private:

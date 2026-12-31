@@ -49,6 +49,7 @@ ScriptingManager::ScriptingManager(QWidget *parent, GrumpydSession *remote) : QD
         this->Reload();
     } else
     {
+        connect(this->remoteSession, SIGNAL(Event_Deleted()), this, SLOT(OnSessionDeleted()));
         connect(this->remoteSession, SIGNAL(Event_ScriptDeleted(const QHash<QString, QVariant>&)), this, SLOT(OnScriptChange(const QHash<QString, QVariant>&)));
         connect(this->remoteSession, SIGNAL(Event_ScriptInstalled(const QHash<QString, QVariant>&)), this, SLOT(OnScriptChange(const QHash<QString, QVariant>&)));
         this->lastRefresh = this->remoteSession->GetLastUpdateOfScripts();
@@ -222,6 +223,13 @@ void ScriptingManager::OnTimer()
 
     // Refresh the list of scripts we have new information from remote
     this->Reload();
+}
+
+void ScriptingManager::OnSessionDeleted()
+{
+    // This window is not deleted immediately, so make sure that nothing can access the session anymore
+    this->grumpydRefresh->stop();
+    this->close();
 }
 
 void ScriptingManager::unloadSelectSc()

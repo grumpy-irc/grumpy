@@ -38,6 +38,7 @@ GrumpydCfWin::GrumpydCfWin(GrumpydSession *session, QWidget *parent) : QDialog(p
     this->ui->lineEdit->setText(this->getString("offline_ms_text", this->ui->lineEdit->text()));
     this->timer = new QTimer();
     connect(this->timer, SIGNAL(timeout()), this, SLOT(OnRefresh()));
+    connect(session, SIGNAL(Event_Deleted()), this, SLOT(OnSessionDeleted()));
 }
 
 GrumpydCfWin::~GrumpydCfWin()
@@ -128,6 +129,13 @@ void GrumpyIRC::GrumpydCfWin::on_tabWidget_currentChanged(int index)
 {
     if (index == 1 && !this->userLoaded)
         this->RefreshUserList();
+}
+
+void GrumpydCfWin::OnSessionDeleted()
+{
+    // This window is not deleted immediately, so make sure that nothing can access the session anymore
+    this->timer->stop();
+    this->close();
 }
 
 void GrumpydCfWin::OnRefresh()
