@@ -940,25 +940,14 @@ void GrumpydSession::processNetworkResync(const QHash<QString, QVariant> &hash)
     if (!session)
         return;
 
-    bool is_partial = hash.contains("partial") && hash["partial"].toBool();
-
-    if (is_partial)
+    QHash<QString, QVariant> network = hash["network"].toHash();
+    if (!hash.contains("partial") || !hash["partial"].toBool())
     {
-        // This is just a partial update of existing network
-        getNetwork(session)->LoadHash(hash["network"].toHash());
-        return;
+        // Everything else is replaced, but these would be only added to what we already have, channels are synced separately
+        network.remove("channels");
+        network.remove("users");
     }
-
-    libircclient::Network resynced_network(hash["network"].toHash());
-    libircclient::Network *nt = getNetwork(session);
-    nt->SetCUModes(resynced_network.GetCUModes());
-    nt->SetCCModes(resynced_network.GetCCModes());
-    nt->SetChannelUserPrefixes(resynced_network.GetChannelUserPrefixes());
-    nt->SetChannelPrefixes(resynced_network.GetChannelPrefixes());
-    nt->SetCModes(resynced_network.GetCModes());
-    nt->SetCPModes(resynced_network.GetCPModes());
-    nt->SetCRModes(resynced_network.GetCRModes());
-    nt->SetCUModes(resynced_network.GetCUModes());
+    getNetwork(session)->LoadHash(network);
 }
 
 void GrumpydSession::processChannel(const QHash<QString, QVariant> &hash)

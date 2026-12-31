@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "syncableircsession.h"
 #include "virtualscrollback.h"
@@ -379,7 +379,6 @@ void SyncableIRCSession::connInternalSocketSignals()
     connect(this->network, SIGNAL(Event_ISUPPORT(libircclient::Parser*)), this, SLOT(OnServer_ISUPPORT(libircclient::Parser*)));
     connect(this->network, SIGNAL(Event_CPMInserted(libircclient::Parser*,libircclient::ChannelPMode,libircclient::Channel*)), this, SLOT(OnPModeInsert(libircclient::Parser*,libircclient::ChannelPMode,libircclient::Channel*)));
     connect(this->network, SIGNAL(Event_CPMRemoved(libircclient::Parser*,libircclient::ChannelPMode,libircclient::Channel*)), this, SLOT(OnPModeRemove(libircclient::Parser*,libircclient::ChannelPMode,libircclient::Channel*)));
-    connect(this->network, SIGNAL(Event_MyInfo(libircclient::Parser*)), this, SLOT(OnInfo(libircclient::Parser*)));
 }
 
 void SyncableIRCSession::free()
@@ -670,7 +669,10 @@ void SyncableIRCSession::OnServer_ISUPPORT(libircclient::Parser *px)
     QHash<QString, QVariant> hash;
     hash.insert("_capabilitiesSubscribed", Generic::QStringListToQVariantList(this->GetNetwork()->GetSubscribedCaps()));
     hash.insert("_capabilitiesSupported", Generic::QStringListToQVariantList(this->GetNetwork()->GetSupportedCaps()));
+    hash.insert("networkName", QVariant(this->GetNetwork()->GetNetworkName()));
     hash.insert("channelPrefixes", serializeList(this->GetNetwork()->GetChannelPrefixes()));
+    hash.insert("channelUserPrefixes", serializeList(this->GetNetwork()->GetChannelUserPrefixes()));
+    hash.insert("STATUSMSG_Modes", serializeList(this->GetNetwork()->GetSTATUSMSGModes()));
     hash.insert("CModes", serializeList(this->GetNetwork()->GetCModes()));
     hash.insert("CCModes", serializeList(this->GetNetwork()->GetCCModes()));
     hash.insert("CUModes", serializeList(this->GetNetwork()->GetCUModes()));
