@@ -617,9 +617,10 @@ void DatabaseQtSQL::StoreScrollback(User *owner, Scrollback *sx)
 void DatabaseQtSQL::UpdateScrollback(User *owner, Scrollback *sx)
 {
     QSqlQuery update_sb(this->db);
-    if (!update_sb.prepare("UPDATE scrollbacks SET last_item = :last_item, is_hidden = :is_hidden, virtual_state = :virtual_state, property = :property "\
+    if (!update_sb.prepare("UPDATE scrollbacks SET target = :target, last_item = :last_item, is_hidden = :is_hidden, virtual_state = :virtual_state, property = :property "\
                       "WHERE user_id = :user_id AND original_id = :original_id;"))
         throw new Exception("Unable to prepare update for scrollback: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
+    update_sb.bindValue(":target", RemoveNull(sx->GetTarget()));
     update_sb.bindValue(":last_item", sx->GetLastID());
     update_sb.bindValue(":user_id", owner->GetID());
     update_sb.bindValue(":original_id", sx->GetOriginalID());

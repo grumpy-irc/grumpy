@@ -973,11 +973,13 @@ void GrumpydSession::processNick(const QHash<QString, QVariant> &hash)
         return;
     QString new_ = hash["new_nick"].toString();
     QString old_ = hash["old_nick"].toString();
-    // Check if the nick is our own nickname in first place
-    if (getNetwork(session)->GetNick().toLower() == old_.toLower())
+    // Check if the nick is our own nickname in first place, it could be already updated by resync of network
+    const QString nick = getNetwork(session)->GetNick().toLower();
+    if (nick == old_.toLower() || nick == new_.toLower())
     {
         // yup, it's our so we need to update it
         getNetwork(session)->_st_SetNick(new_);
+        session->_nick = new_;
     }
     session->_gs_ResyncNickChange(new_, old_);
 }
@@ -1225,6 +1227,10 @@ void GrumpydSession::processPSResync(const QHash<QString, QVariant> &parameters)
     }
     // let's resync most of the stuff
     origin->LoadHash(parameters["scrollback"].toHash());
+    // Target of the window could change
+    IRCSession *session = this->GetSessionFromWindow(origin);
+    if (session)
+        session->_gs_UpdateUserWindow(origin);
     origin->Resync(nullptr);
 }
 

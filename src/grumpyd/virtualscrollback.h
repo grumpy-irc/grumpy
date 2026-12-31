@@ -54,7 +54,9 @@ namespace GrumpyIRC
             //! Number of messages that can be stored by StoreBatch()
             int GetBatchSize() const;
             bool IsStored() const { return this->stored; }
-            bool HasUnsaved() const { return this->owner && (!this->stored || !this->unsavedItems.isEmpty()); }
+            bool HasUnsaved() const { return this->owner && (!this->stored || this->outdated || !this->unsavedItems.isEmpty()); }
+            //! Record of this window in database needs to be updated, it's done by the next call of Save()
+            void SetOutdated() { this->outdated = true; }
             int GetUnsavedCount() const { return this->unsavedItems.size(); }
             void ImportText(ScrollbackItem item);
             void InsertText(ScrollbackItem item);
@@ -71,6 +73,8 @@ namespace GrumpyIRC
             User *owner;
             //! This window exists in database
             bool stored = false;
+            //! Properties of this window were changed since it was stored
+            bool outdated = false;
             //! Messages that couldn't be stored so far
             QList<UnsavedItem> unsavedItems;
             bool unsavedLost = false;

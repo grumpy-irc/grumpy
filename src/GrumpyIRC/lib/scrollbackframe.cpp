@@ -116,6 +116,7 @@ ScrollbackFrame::ScrollbackFrame(ScrollbackFrame *parentWindow, QWidget *parent,
     connect(this->scrollback, SIGNAL(Event_UserRefresh(libircclient::User*)), this, SLOT(UserList_Refresh(libircclient::User*)));
     connect(this->scrollback, SIGNAL(Event_Resync()), this, SLOT(OnDead()));
     connect(this->scrollback, SIGNAL(Event_StateModified()), this, SLOT(OnState()));
+    connect(this->scrollback, SIGNAL(Event_TargetModified()), this, SLOT(OnTargetModified()));
     connect(this->textEdit, SIGNAL(Event_Link(QString)), this, SLOT(OnLink(QString)));
     connect(&this->scroller, SIGNAL(timeout()), this, SLOT(OnScroll()));
     //this->opacityEffect = new QGraphicsOpacityEffect();
@@ -426,6 +427,20 @@ void ScrollbackFrame::OnState()
     this->UpdateColor();
     if (this->TreeNode)
         this->TreeNode->UpdateToolTip();
+}
+
+void ScrollbackFrame::OnTargetModified()
+{
+    // Other windows can have a name that is different from their target
+    if (this->scrollback->GetType() != ScrollbackType_User)
+        return;
+    this->SetWindowName(this->scrollback->GetTarget());
+    // Log is stored in a folder which has a name of this window
+    this->cachedLogDirPath.clear();
+    if (this->TreeNode)
+        this->TreeNode->UpdateName();
+    if (ScrollbacksManager::Global)
+        ScrollbacksManager::Global->UpdateTitle(this);
 }
 
 void ScrollbackFrame::UserList_Remove(const QString &user, bool bulk)

@@ -153,6 +153,7 @@ namespace GrumpyIRC
             void UserList_Insert(libircclient::User *ux, bool bulk);
             void UserList_Refresh(libircclient::User *ux);
             void OnState();
+            void OnTargetModified();
             void UserList_Remove(const QString &user, bool bulk);
             void UserList_Alter(const QString &old, libircclient::User *us);
             void OnFinishSortBulk();

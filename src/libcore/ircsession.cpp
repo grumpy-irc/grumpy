@@ -822,7 +822,7 @@ void IRCSession::OnIRCSelfJoin(libircclient::Channel *channel)
 
 void IRCSession::OnIRCSelfNICK(libircclient::Parser *px, QString previous, QString nick)
 {
-    Q_UNUSED(px);
+    this->_nick = nick;
     this->systemWindow->InsertText("Your nick was changed from " + previous + " to " + nick, this->getTrueTime(px));
 }
 
@@ -1583,6 +1583,20 @@ void IRCSession::_gs_ResyncNickChange(QString new_, QString old_)
     }
 }
 
+void IRCSession::renameUserWindow(Scrollback *window, const QString &nick)
+{
+    window->SetTarget(nick);
+    this->_gs_UpdateUserWindow(window);
+}
+
+void IRCSession::_gs_UpdateUserWindow(Scrollback *window)
+{
+    if (!this->users.values().contains(window))
+        return;
+    this->users.remove(this->users.key(window));
+    this->users.insert(window->GetTarget().toLower(), window);
+}
+
 void IRCSession::rmScrollback(Scrollback *window)
 {
     if (window->GetType() != ScrollbackType_User && !window->IsDead())
@@ -1685,6 +1699,15 @@ void IRCSession::OnNICK(libircclient::Parser *px, QString old_, QString new_)
         scrollback->InsertText(ScrollbackItem(new_, ScrollbackItemType_Nick, px->GetSourceUserInfo(), this->getTrueTime(px)));
         scrollback->UserListChange(old_, channel->GetUser(new_), UserListChange_Alter);
     }
+
+    // Window with private messages must follow the user, otherwise we would keep sending messages to the old nick
+    Scrollback *window = this->users.value(old_.toLower(), nullptr);
+    if (!window)
+        return;
+    window->InsertText(ScrollbackItem(new_, ScrollbackItemType_Nick, px->GetSourceUserInfo(), this->getTrueTime(px)));
+    // We may already have a window for the new nick, it's not possible to join them
+    if (this->users.value(new_.toLower(), window) == window)
+        this->renameUserWindow(window, new_);
 }
 
 QList<GrumpyIRC::NetworkSniffer_Item> GrumpyIRC::IRCSession::GetSniffer()

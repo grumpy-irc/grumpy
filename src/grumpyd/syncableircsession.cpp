@@ -440,6 +440,9 @@ void SyncableIRCSession::OnNICK(libircclient::Parser *px, QString old_, QString 
 void SyncableIRCSession::OnIRCSelfNICK(libircclient::Parser *px, QString previous, QString nick)
 {
     IRCSession::OnIRCSelfNICK(px, previous, nick);
+    // This nick is going to be used for the next connection as well
+    this->usingDefaultNick = nick == this->getDefaultNick();
+    this->Save();
 
     QHash<QString, QVariant> hash;
     hash.insert("localUser", QVariant(this->GetNetwork()->GetLocalUserInfo()->ToHash()));
@@ -739,6 +742,15 @@ void SyncableIRCSession::rmScrollback(Scrollback *scrollback)
     // Update the network in database storage, unless we just removed its system window, in that case the network is being removed as well
     if (this->systemWindow)
         this->Save();
+}
+
+void SyncableIRCSession::renameUserWindow(Scrollback *window, const QString &nick)
+{
+    IRCSession::renameUserWindow(window, nick);
+    VirtualScrollback *scrollback = (VirtualScrollback*)window;
+    scrollback->SetOutdated();
+    Grumpyd::grumpyd->ScheduleSave(false);
+    scrollback->PartialSync();
 }
 
 void SyncableIRCSession::resyncULRemove(libircclient::Channel *channel, QString user)

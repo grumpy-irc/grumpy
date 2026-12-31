@@ -228,6 +228,10 @@ namespace GrumpyIRC
             //! so that we don't need to call GP_CMD_RESYNC_CHANNEL just for a simple nick change
             virtual void _gs_ResyncNickChange(QString new_, QString old_);
             virtual void rmScrollback(Scrollback *scrollback);
+            //! Change target of a window with private messages, there must be no other window for this nick
+            virtual void renameUserWindow(Scrollback *window, const QString &nick);
+            //! Update the list of windows with private messages after target of this one was changed by grumpyd
+            void _gs_UpdateUserWindow(Scrollback *window);
             virtual void SyncWindows(QHash<QString, QVariant> scrollbacks, QHash<QString, Scrollback*> *hash);
             //! Returns true time of message in local time zone, based on server time and difference between our and server clock
             //! if server doesn't support server-time, this is a time when the message was received

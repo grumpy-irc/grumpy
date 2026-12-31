@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2020
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SCROLLBACK_H
 #define SCROLLBACK_H
@@ -155,6 +155,8 @@ namespace GrumpyIRC
             void Event_ChangedDeadStatus();
             void Event_SessionModified(NetworkSession *Session);
             void Event_StateModified();
+            //! Name of the target was changed, for example when a user we are talking to changed their nick
+            void Event_TargetModified();
             void Event_UserListBulkDone();
             void Event_Show();
             void Event_Reload();

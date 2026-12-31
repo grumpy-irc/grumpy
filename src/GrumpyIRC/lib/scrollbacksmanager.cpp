@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "scrollbacksmanager.h"
 #include "grumpyconf.h"
@@ -154,7 +154,19 @@ void ScrollbacksManager::SwitchWindow(ScrollbackFrame *window)
     this->currentWidget = window;
     this->currentWidget->Focus();
 
-    // Redraw the buffer contents if needed
+    MainWindow::Main->EnableGrumpydContext(window->IsGrumpy());
+    this->UpdateTitle(window);
+
+    window->EnableState(false);
+    window->SetVisible(true);
+    window->RefreshHtmlIfNeeded();
+    UiHooks::OnScrollbackFrameSwitch(window);
+}
+
+void ScrollbacksManager::UpdateTitle(ScrollbackFrame *window)
+{
+    if (this->currentWidget != window)
+        return;
     QString name;
     switch (window->GetScrollback()->GetType())
     {
@@ -181,13 +193,7 @@ void ScrollbacksManager::SwitchWindow(ScrollbackFrame *window)
                 name.replace("$topic", " (dead)");
         }
     }
-    MainWindow::Main->EnableGrumpydContext(window->IsGrumpy());
     MainWindow::Main->SetWN(name);
-
-    window->EnableState(false);
-    window->SetVisible(true);
-    window->RefreshHtmlIfNeeded();
-    UiHooks::OnScrollbackFrameSwitch(window);
 }
 
 ScrollbackFrame *ScrollbacksManager::GetCurrentScrollback() const

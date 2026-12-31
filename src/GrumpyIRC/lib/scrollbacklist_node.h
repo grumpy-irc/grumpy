@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SCROLLBACKLIST_NODE_H
 #define SCROLLBACKLIST_NODE_H
@@ -36,6 +36,8 @@ namespace GrumpyIRC
             void UpdateIcon();
             void UpdateToolTip();
             void UpdateColor();
+            //! Must be called when the name of window is changed
+            void UpdateName();
             bool lowerThan(const QStandardItem &other) const;
             bool operator<(const QStandardItem &other) const;
             bool IsSystem;

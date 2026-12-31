@@ -331,6 +331,7 @@ bool Scrollback::IsHideable()
 void Scrollback::LoadHash(const QHash<QString, QVariant> &hash)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
+    const QString previous_target = this->_target;
     UNSERIALIZE_HASH(PropertyBag);
     UNSERIALIZE_UINT(_totalItems);
     UNSERIALIZE_STRING(_target);
@@ -371,6 +372,11 @@ void Scrollback::LoadHash(const QHash<QString, QVariant> &hash)
         emit this->Event_Hide();
     if (state != this->scrollbackState)
         this->SetState(state, true);
+    if (previous_target != this->_target)
+    {
+        this->_ltarget.clear();
+        emit this->Event_TargetModified();
+    }
 }
 
 void Scrollback::Resync(Scrollback *target)
@@ -458,8 +464,11 @@ void Scrollback::insertSI(const ScrollbackItem &si)
 
 void Scrollback::SetTarget(const QString &target)
 {
+    if (this->_target == target)
+        return;
     this->_ltarget.clear();
     this->_target = target;
+    emit this->Event_TargetModified();
 }
 
 void Scrollback::SetSITotalCount(scrollback_id_t sitc)

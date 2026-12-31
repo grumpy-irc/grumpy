@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "scrollbacklist_node.h"
 #include "skin.h"
@@ -145,6 +145,14 @@ void ScrollbackList_Node::UpdateColor()
             this->setForeground(this->standardBrush);
             break;
     }
+}
+
+void ScrollbackList_Node::UpdateName()
+{
+    this->setText(this->scrollback->GetWindowName());
+    this->UpdateToolTip();
+    if (this->parent())
+        this->parent()->sortChildren(0);
 }
 
 bool ScrollbackList_Node::lowerThan(const QStandardItem &other) const

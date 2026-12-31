@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SCROLLBACKSMANAGER_H
 #define SCROLLBACKSMANAGER_H
@@ -52,6 +52,8 @@ namespace GrumpyIRC
             void SwitchWindow(scrollback_id_t id);
             void SwitchWindow(ScrollbackFrame *window);
             ScrollbackFrame *GetCurrentScrollback() const;
+            //! Update title of main window, if this window is the one that is being displayed
+            void UpdateTitle(ScrollbackFrame *window);
 
         private:
             ScrollbackFrame *currentWidget;

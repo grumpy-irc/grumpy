@@ -143,6 +143,7 @@ void VirtualScrollback::Store()
         return;
     Grumpyd::GetBackend()->StoreScrollback(this->owner, this);
     this->stored = true;
+    this->outdated = false;
 }
 
 bool VirtualScrollback::Save()
@@ -155,6 +156,11 @@ bool VirtualScrollback::Save()
     try
     {
         this->Store();
+        if (this->outdated)
+        {
+            db->UpdateScrollback(this->owner, this);
+            this->outdated = false;
+        }
         for (int i = 0; i < SAVE_BATCH_SIZE && !this->unsavedItems.isEmpty(); i++)
         {
             db->StoreItem(this->owner, this, &this->unsavedItems.first().Item);
@@ -164,7 +170,7 @@ bool VirtualScrollback::Save()
     {
         GRUMPY_ERROR("Unable to store window " + this->GetTarget() + " of user " + this->owner->GetName() + ", will try again later: " + ex->GetMessage());
         delete ex;
-        if (this->stored && db->IsConnected() && !this->unsavedItems.isEmpty())
+        if (this->stored && !this->outdated && db->IsConnected() && !this->unsavedItems.isEmpty())
         {
             // It can be a problem of this message only, so it must not block the others
             UnsavedItem refused = this->unsavedItems.takeFirst();

@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SYNCABLEIRCSESSION_H
 #define SYNCABLEIRCSESSION_H
@@ -96,6 +96,7 @@ namespace GrumpyIRC
             void post_init();
             QString getDefaultNick() const;
             void rmScrollback(Scrollback *scrollback) override;
+            void renameUserWindow(Scrollback *window, const QString &nick) override;
             void resyncULRemove(libircclient::Channel *channel, QString user);
             void resyncUL(libircclient::Channel *channel, int mode, libircclient::User *user);
             //! This is a cache of nicknames that we recently sent AFK message to, we keep last time of message to prevent spam
