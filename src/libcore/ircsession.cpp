@@ -339,7 +339,7 @@ void IRCSession::SyncWindows(QHash<QString, QVariant> scrollbacks, QHash<QString
         scrollback->LoadHash(scrollback_h);
         // Set a pointer to this network so that wrappers that render the user lists can have some direct access to it
         scrollback->SetNetwork(this->GetNetwork());
-        if (scrollback->GetType() == ScrollbackType_Channel && !scrollback->IsDead())
+        if (scrollback->GetType() == ScrollbackType_Channel && !scrollback->IsDead() && this->GetNetwork())
         {
             // This is a channel so we need to insert all users to list
             // first get a respective channel from network structure
@@ -1557,6 +1557,8 @@ void IRCSession::_gs_ResyncNickChange(QString new_, QString old_)
     // this would be much more easier to implement if we just resynced the whole channel list structure on its every change:
     // one function to rule them all? :) but that would be incredible overhead as we would need to resync on every change
     // while this tiny packet is enough (let's try to be more efficient than others)
+    if (!this->GetNetwork())
+        return;
     foreach (libircclient::Channel *channel, this->GetNetwork()->GetChannels())
     {
         if (!channel->ContainsUser(old_))

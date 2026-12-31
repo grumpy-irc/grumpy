@@ -32,6 +32,20 @@ using namespace GrumpyIRC;
 QMutex GrumpydSession::Sessions_Lock;
 QList<GrumpydSession*> GrumpydSession::Sessions;
 
+//! Network structure of this session, it's created if it doesn't exist yet. That happens when grumpyd was restarted and
+//! this network wasn't connected since then, any packet can be the first one that is received after it's connected
+static libircclient::Network *getNetwork(IRCSession *session)
+{
+    libircclient::Network *network = session->GetNetwork();
+    if (!network)
+    {
+        libirc::ServerAddress server(session->GetHostname(), session->UsingSSL(), session->GetPort(), session->GetNick(), session->GetPassword());
+        network = new libircclient::Network(server, session->GetName());
+        session->SetNetwork(network);
+    }
+    return network;
+}
+
 GrumpydSession::GrumpydSession(Scrollback *System, const QString &Hostname, const QString &UserName, const QString &Pass, int Port, bool ssl) : GrumpyObject("GrumpydSession")
 {
     this->gp = nullptr;
@@ -888,7 +902,7 @@ void GrumpydSession::processULSync(const QHash<QString, QVariant> &hash)
     IRCSession *session = this->GetSession(hash["network_id"].toUInt());
     if (!session)
         return;
-    libircclient::Channel *channel = session->GetNetwork()->GetChannel(channel_name);
+    libircclient::Channel *channel = getNetwork(session)->GetChannel(channel_name);
     int mode = hash["operation"].toInt();
     if (!channel || !mode)
         return;
@@ -931,18 +945,12 @@ void GrumpydSession::processNetworkResync(const QHash<QString, QVariant> &hash)
     if (is_partial)
     {
         // This is just a partial update of existing network
-        session->GetNetwork()->LoadHash(hash["network"].toHash());
+        getNetwork(session)->LoadHash(hash["network"].toHash());
         return;
     }
 
     libircclient::Network resynced_network(hash["network"].toHash());
-    libircclient::Network *nt = session->GetNetwork();
-    if (nt == nullptr)
-    {
-        libirc::ServerAddress server(session->GetHostname(), session->UsingSSL(), session->GetPort(), session->GetNick(), session->GetPassword());
-        nt = new libircclient::Network(server, session->GetName());
-        session->SetNetwork(nt);
-    }
+    libircclient::Network *nt = getNetwork(session);
     nt->SetCUModes(resynced_network.GetCUModes());
     nt->SetCCModes(resynced_network.GetCCModes());
     nt->SetChannelUserPrefixes(resynced_network.GetChannelUserPrefixes());
@@ -963,6 +971,8 @@ void GrumpydSession::processChannel(const QHash<QString, QVariant> &hash)
     Scrollback *scrollback = this->GetScrollback(hash["scrollback_id"].toUInt());
     if (!scrollback)
         return;
+    // Channel can't be registered without a network
+    getNetwork(session);
     session->RegisterChannel(&channel, scrollback);
 }
 
@@ -975,10 +985,10 @@ void GrumpydSession::processNick(const QHash<QString, QVariant> &hash)
     QString new_ = hash["new_nick"].toString();
     QString old_ = hash["old_nick"].toString();
     // Check if the nick is our own nickname in first place
-    if (session->GetNetwork()->GetNick().toLower() == old_.toLower())
+    if (getNetwork(session)->GetNick().toLower() == old_.toLower())
     {
         // yup, it's our so we need to update it
-        session->GetNetwork()->_st_SetNick(new_);
+        getNetwork(session)->_st_SetNick(new_);
     }
     session->_gs_ResyncNickChange(new_, old_);
 }
@@ -1018,7 +1028,7 @@ void GrumpydSession::processChannelModeSync(const QHash<QString, QVariant> &hash
     IRCSession *session = this->GetSession(hash["network_id"].toUInt());
     if (!session)
         return;
-    libircclient::Channel *channel = session->GetNetwork()->GetChannel(hash["channel_name"].toString());
+    libircclient::Channel *channel = getNetwork(session)->GetChannel(hash["channel_name"].toString());
     if (!channel)
         return;
     int mt = hash["type"].toInt();
@@ -1075,7 +1085,7 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
     IRCSession *session = this->GetSession(hash["network_id"].toUInt());
     if (!session)
         return;
-    libircclient::Channel *channel = session->GetNetwork()->GetChannel(hash["channel_name"].toString());
+    libircclient::Channel *channel = getNetwork(session)->GetChannel(hash["channel_name"].toString());
     if (hash.contains("partial") && hash["partial"].toBool())
     {
         if (channel)
@@ -1090,14 +1100,15 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
     if (!channel)
     {
         // There is no such a channel, so let's insert it to network structure
-        channel = session->GetNetwork()->_st_InsertChannel(&resynced_channel);
+        channel = getNetwork(session)->_st_InsertChannel(&resynced_channel);
         // Resync the users with scrollback and quit
         foreach (libircclient::User *user, channel->GetUsers())
         {
             if (scrollback)
                 scrollback->UserListChange(user->GetNick(), user, UserListChange_Insert, true);
         }
-        scrollback->FinishBulk();
+        if (scrollback)
+            scrollback->FinishBulk();
         return;
     }
 
@@ -1120,7 +1131,8 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
         if (scrollback)
             scrollback->UserListChange(user->GetNick(), user, UserListChange_Insert, true);
     }
-    scrollback->FinishBulk();
+    if (scrollback)
+        scrollback->FinishBulk();
 }
 
 void GrumpydSession::processSResync(const QHash<QString, QVariant> &parameters)
@@ -1158,8 +1170,8 @@ void GrumpydSession::processSResync(const QHash<QString, QVariant> &parameters)
         if (!session)
             return;
         // get a pointer to channel
-        result->SetNetwork(session->GetNetwork());
-        libircclient::Channel *channel = session->GetNetwork()->GetChannel(result->GetTarget());
+        result->SetNetwork(getNetwork(session));
+        libircclient::Channel *channel = getNetwork(session)->GetChannel(result->GetTarget());
         if (!channel)
             return;
         // get a list of users in this channel and fill them up to scrollback info
