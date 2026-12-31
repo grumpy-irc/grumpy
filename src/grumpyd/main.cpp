@@ -8,12 +8,13 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <QCoreApplication>
 #include <QFile>
 #include <QDir>
 #include <QProcess>
+#include <QSocketNotifier>
 #include <csignal>
 #include <iostream>
 #include "corewrapper.h"
@@ -31,7 +32,7 @@
 #include "../libcore/generic.h"
 #include <errno.h>
 
-#ifdef __linux__
+#ifndef GRUMPY_WIN
 #include <unistd.h>
 #endif
 
@@ -41,6 +42,7 @@
 #define EDAEMONIZEFAILED    -1
 #define EUNHANDLEDEXCEPTION -2
 #define EPIDMKER            -3
+#define ESIGNALS            -4
 
 //////////////////////////////////////////////////////////////////
 // Terminal parameters
@@ -226,7 +228,7 @@ int secured_port(GrumpyIRC::TerminalParser *parser, QStringList params)
 }
 
 //////////////////////////////////////////////////////////////////
-// Signal handler
+// Termination
 
 void grumpyd_terminate()
 {
@@ -240,13 +242,54 @@ void grumpyd_terminate()
     delete GrumpyIRC::CoreWrapper::GrumpyCore;
 }
 
+static volatile std::sig_atomic_t received_signal = 0;
+
+#ifdef GRUMPY_WIN
 void signal_handler(int sn)
 {
-    GRUMPY_LOG("Received signal: " + QString::number(sn));
-    GRUMPY_LOG("Exiting");
-    grumpyd_terminate();
-    exit(0);
+    // This is executed by another thread
+    received_signal = sn;
+    QMetaObject::invokeMethod(QCoreApplication::instance(), "quit", Qt::QueuedConnection);
 }
+
+static bool register_signals()
+{
+    signal(SIGTERM, signal_handler);
+    signal(SIGINT, signal_handler);
+    return true;
+}
+#else
+static int signal_pipe[2];
+
+void signal_handler(int sn)
+{
+    // Signal can interrupt the program anywhere, even while it holds some lock, so only few system functions can be used here.
+    // Everything else is done in main() when event loop ends, which is waiting for this pipe.
+    int error = errno;
+    received_signal = sn;
+    char data = 0;
+    if (write(signal_pipe[1], &data, 1) < 0)
+        _exit(1);
+    // If it takes too long, second signal terminates the process immediately
+    signal(sn, SIG_DFL);
+    errno = error;
+}
+
+static bool register_signals()
+{
+    if (pipe(signal_pipe) != 0)
+        return false;
+    QSocketNotifier *notifier = new QSocketNotifier(signal_pipe[0], QSocketNotifier::Read, QCoreApplication::instance());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QObject::connect(notifier, SIGNAL(activated(QSocketDescriptor,QSocketNotifier::Type)), QCoreApplication::instance(), SLOT(quit()));
+#else
+    QObject::connect(notifier, SIGNAL(activated(int)), QCoreApplication::instance(), SLOT(quit()));
+#endif
+    signal(SIGTERM, signal_handler);
+    signal(SIGINT, signal_handler);
+    return true;
+}
+#endif
 
 bool safe_mkdir(QString path)
 {
@@ -318,9 +361,12 @@ int main(int argc, char *argv[])
             pf.write(QString::number(QCoreApplication::applicationPid()).toLatin1());
         }
 
-        // Register signals
-        signal(SIGTERM, signal_handler);
-        signal(SIGINT, signal_handler);
+        // Register signals, maintenance of database doesn't use the event loop, it's interrupted immediately and database reverts it
+        if (!CONF->DBMaint && !CONF->DBMove && !register_signals())
+        {
+            err("Unable to register signal handlers, error code: " + QString::number(errno));
+            return ESIGNALS;
+        }
 
         GrumpyIRC::CoreWrapper::GrumpyCore = new GrumpyIRC::Core();
 
@@ -351,7 +397,12 @@ int main(int argc, char *argv[])
         GrumpyIRC::Grumpyd *daemon = new GrumpyIRC::Grumpyd();
         QTimer::singleShot(0, daemon, SLOT(Main()));
         GRUMPY_DEBUG("Verbosity level: " + QString::number(verbosity), 1);
-        return a.exec();
+        int result = a.exec();
+        if (received_signal)
+            GRUMPY_LOG("Received signal: " + QString::number(received_signal));
+        GRUMPY_LOG("Exiting");
+        grumpyd_terminate();
+        return result;
     } catch (GrumpyIRC::Exception *exception)
     {
         GRUMPY_ERROR("FATAL: " + exception->GetMessage());
