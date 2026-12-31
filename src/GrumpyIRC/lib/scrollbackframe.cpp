@@ -436,8 +436,6 @@ void ScrollbackFrame::OnTargetModified()
     if (this->scrollback->GetType() != ScrollbackType_User)
         return;
     this->SetWindowName(this->scrollback->GetTarget());
-    // Log is stored in a folder which has a name of this window
-    this->cachedLogDirPath.clear();
     if (this->TreeNode)
         this->TreeNode->UpdateName();
     if (ScrollbacksManager::Global)
@@ -643,42 +641,49 @@ QString ScrollbackFrame::itemsToString(QList<ScrollbackItem> items)
     return temp;
 }
 
+void ScrollbackFrame::DisableLogging()
+{
+    this->loggingDisabled = true;
+}
+
+QString ScrollbackFrame::getLogPath()
+{
+    // Different networks can have channels and users with same name, so logs of these are stored in a folder of their network
+    QString folder = Generic::String2ValidPath(this->GetWindowName());
+    for (ScrollbackFrame *parent = this->GetParent(); parent; parent = parent->GetParent())
+        folder = Generic::String2ValidPath(parent->GetWindowName()) + "/" + folder;
+    return QDir(CONF->GetContinuousLoggingPath()).filePath(folder + "/" + QDate::currentDate().toString("yyyy_MM_dd.txt"));
+}
+
 void ScrollbackFrame::logItem(const ScrollbackItem &item)
 {
-    if (this->loggingDisabled)
+    // Items that are only being displayed again were already logged
+    if (this->loggingDisabled || this->Refreshing)
         return;
-    if (!this->IsGrumpy() && CONF->GetContinuousLoggingEnabled())
+    if (this->IsGrumpy() || !CONF->GetContinuousLoggingEnabled())
+        return;
+    const QString path = this->getLogPath();
+    if (path == this->failedLogPath)
+        return;
+    QFile log_file(path);
+    bool created = false;
+    if (!log_file.open(QIODevice::WriteOnly | QIODevice::Append))
     {
-        QString target_dir = this->cachedLogDirPath;
-        if (target_dir.isEmpty())
+        // Folder most likely doesn't exist yet
+        created = QDir().mkpath(QFileInfo(path).path());
+        if (!created || !log_file.open(QIODevice::WriteOnly | QIODevice::Append))
         {
-            // Logging to text files is enabled, construct the path and verify it's actually existing
-            target_dir = CONF->GetContinuousLoggingPath() + Generic::String2ValidPath(this->GetWindowName());
-            const bool create = !QDir().exists(target_dir);
-            if (create && !QDir().mkpath(target_dir))
-            {
-                // This must be done first, because the error can be written to this window, which would get us here again
-                this->loggingDisabled = true;
-                GRUMPY_ERROR("Unable to create path: " + target_dir);
-                return;
-            }
-            this->cachedLogDirPath = target_dir + QDir().separator() + QDate::currentDate().toString("yyyy_MM_dd.txt");
-            // This can be written to this window as well, so the path must be already known here
-            if (create)
-                GRUMPY_DEBUG("Created path: " + target_dir, 1);
-        }
-        // Append text to file
-        QFile log_file(this->cachedLogDirPath);
-        if (!log_file.open(QIODevice::WriteOnly | QIODevice::Append))
-        {
-            this->loggingDisabled = true;
-            GRUMPY_ERROR("Unable to open file for writing: " + this->cachedLogDirPath);
+            // This must be done first, because the error can be written to this window, which would get us here again
+            this->failedLogPath = path;
+            GRUMPY_ERROR("Unable to open file for writing: " + path);
             return;
         }
-        QString text = ItemToTXTString(item) + "\n";
-        log_file.write(text.toUtf8());
-        log_file.close();
     }
+    QString text = ItemToTXTString(item) + "\n";
+    log_file.write(text.toUtf8());
+    log_file.close();
+    if (created)
+        GRUMPY_DEBUG("Created log file: " + path, 1);
 }
 
 void ScrollbackFrame::SetWindowName(const QString &title)

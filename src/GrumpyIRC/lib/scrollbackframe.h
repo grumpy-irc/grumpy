@@ -86,6 +86,8 @@ namespace GrumpyIRC
             void InsertText(const QString &text, ScrollbackItemType item = ScrollbackItemType_System);
             void InsertText(const ScrollbackItem &item);
             void SetWindowName(const QString &title);
+            //! Never write text of this window to log files
+            void DisableLogging();
             bool IsConnectedToIRC();
             bool IsChannel();
             bool IsNetwork();
@@ -174,7 +176,10 @@ namespace GrumpyIRC
             void logItem(const ScrollbackItem &item);
             //! Tell grumpyd that this window was read
             void syncReadState();
-            QString cachedLogDirPath;
+            //! Return path to a log file for current day
+            QString getLogPath();
+            //! File which we failed to write to, there is no point in trying it again with every message
+            QString failedLogPath;
             //! Overrides global settings for logging - if this is set, then text of window is not logged even if logging is enabled
             bool loggingDisabled = false;
             bool isVisible;

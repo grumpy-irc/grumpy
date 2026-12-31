@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2020
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "scrollbackwindow.h"
 #include "scrollbackframe.h"
@@ -24,6 +24,8 @@ ScrollbackWindow::ScrollbackWindow(QString name, QWidget *parent) : QDialog(pare
     this->ui->verticalLayout->addWidget(this->sf);
     this->setWindowTitle(name);
     this->sf->SetWindowName(name);
+    // These windows only display what was already logged by other windows
+    this->sf->DisableLogging();
     this->setAttribute(Qt::WA_DeleteOnClose);
 }
 
