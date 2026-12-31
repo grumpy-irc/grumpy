@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2019
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "../messagebox.h"
 #include "../grumpyconf.h"
@@ -23,8 +23,10 @@
 #include <libcore/resources.h>
 #include <libcore/scripting/scriptextension.h>
 #include <QFontDatabase>
+#include <QDir>
 #include <QHash>
 #include <QFile>
+#include <QFileInfo>
 #include <QFileDialog>
 
 using namespace GrumpyIRC;
@@ -116,6 +118,8 @@ void ScriptForm::on_pushButton_clicked()
     }
 
     QString fullpath = this->ui->lineEdit_2->text();
+    // Folder for user scripts doesn't exist until the first one is created
+    QDir().mkpath(QFileInfo(fullpath).absolutePath());
     QFile f(fullpath);
     if (!f.open(QIODevice::ReadWrite | QIODevice::Truncate))
     {

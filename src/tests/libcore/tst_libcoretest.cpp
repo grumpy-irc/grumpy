@@ -16,6 +16,7 @@
 #include "../../libcore/highlighter.h"
 #include "../../libirc/libirc/serveraddress.h"
 #include "../../libirc/libircclient/network.h"
+#include "../../libcore/grumpyscript.h"
 #include <QTemporaryDir>
 
 class LibcoreTest : public QObject
@@ -45,6 +46,7 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCasePaths();
         void testCaseStripSpecial_data();
         void testCaseStripSpecial();
         void testCaseHighlighter_data();
@@ -539,6 +541,22 @@ void LibcoreTest::testCaseStripSpecial()
     QFETCH(QString, input);
     QFETCH(QString, output);
     QCOMPARE(GrumpyIRC::Generic::StripSpecial(input), output);
+}
+
+void LibcoreTest::testCasePaths()
+{
+    using namespace GrumpyIRC;
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    Core core;
+    core.InitCfg(home.path());
+    Configuration *configuration = core.GetConfiguration();
+    QCOMPARE(QDir::cleanPath(configuration->GetHomeScriptPath()), home.path() + "/scripts");
+    QCOMPARE(QDir::cleanPath(configuration->GetHomeExtensionPath()), home.path() + "/extensions");
+    QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.home/x")), home.path() + "/x");
+    QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.home.script/x.js")), home.path() + "/scripts/x.js");
+    QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.home.extension/x.js")), home.path() + "/extensions/x.js");
+    QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.script")), QCoreApplication::applicationDirPath() + "/scripts");
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

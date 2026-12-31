@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "grumpyscript.h"
 #include "core.h"
@@ -52,10 +52,11 @@ QString GrumpyScript::ReplaceVars(QString source, QHash<QString, QString> vars, 
 QString GrumpyScript::ReplaceStdVars(QString text)
 {
     text.replace("$grumpy.version", Core::GrumpyCore->GetConfiguration()->GetVersion());
-    text.replace("$grumpy.paths.home", Core::GrumpyCore->GetConfiguration()->GetHomePath());
-    text.replace("$grumpy.paths.binary", QCoreApplication::applicationDirPath());
+    // Longer names must be replaced first, because they start with the shorter one
     text.replace("$grumpy.paths.home.script", Core::GrumpyCore->GetConfiguration()->GetHomeScriptPath());
     text.replace("$grumpy.paths.home.extension", Core::GrumpyCore->GetConfiguration()->GetHomeExtensionPath());
+    text.replace("$grumpy.paths.home", Core::GrumpyCore->GetConfiguration()->GetHomePath());
+    text.replace("$grumpy.paths.binary", QCoreApplication::applicationDirPath());
     text.replace("$grumpy.paths.extension", Core::GrumpyCore->GetConfiguration()->GetExtensionPath());
     text.replace("$grumpy.paths.script", Core::GrumpyCore->GetConfiguration()->GetScriptPath());
     return text;

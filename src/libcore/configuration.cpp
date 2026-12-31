@@ -206,12 +206,12 @@ QString Configuration::GetExtensionPath()
 
 QString Configuration::GetHomeScriptPath()
 {
-    return this->GetHomePath() + QDir::separator() + "extensions" + QDir::separator();
+    return this->GetHomePath() + "scripts" + QDir::separator();
 }
 
 QString Configuration::GetHomeExtensionPath()
 {
-    return this->GetHomePath() + QDir::separator() + "scripts" + QDir::separator();
+    return this->GetHomePath() + "extensions" + QDir::separator();
 }
 
 QDateTime Configuration::GetStartupDateTime()
