@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2020
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "definitions.h"
 
@@ -176,40 +176,67 @@ QString Generic::GetResource(const QString &name)
 }
 
 
+//! Returns position after a number of color that starts here, or the same position if there is none
+static int skipColor(const QString &text, int position, int min_digits, int max_digits, bool hex)
+{
+    int digits = 0;
+    while (digits < max_digits && position + digits < text.size())
+    {
+        const char c = text.at(position + digits).toLatin1();
+        if (!((c >= '0' && c <= '9') || (hex && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))))
+            break;
+        digits++;
+    }
+    return digits < min_digits ? position : position + digits;
+}
+
 QString Generic::StripSpecial(QString text)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
-    text = text.replace((char)1, "").replace((char)2, "").replace((char)4, "").replace((char)15, "").replace((char)16, "").replace((char)29, "");
-    // now find a remove color codes
-    while (text.contains((char)3))
+    // See https://modern.ircdocs.horse/formatting.html
+    QString result;
+    result.reserve(text.size());
+    int position = 0;
+    while (position < text.size())
     {
-        int pos = text.indexOf((char)3);
-        if (pos + 1 == text.size())
+        const QChar symbol = text.at(position++);
+        switch (symbol.unicode())
         {
-            text.remove(pos, 1);
-        } else if (pos + 2 == text.size())
-        {
-            // let's check if the characted after is a number
-            QChar last = text.at(pos + 1);
-            if (last.isNumber())
-                text.remove(pos, 2);
-            else
-                text.remove(pos, 1);
-        } else
-        {
-            int remove = 1;
-            QChar first = text.at(pos + 1);
-            if (first.isNumber())
+            case 0x01: // CTCP, underline in older versions of grumpy
+            case 0x02: // bold
+            case 0x0f: // reset
+            case 0x10: // italic in older versions of grumpy
+            case 0x11: // monospace
+            case 0x16: // reverse
+            case 0x1d: // italic
+            case 0x1e: // strikethrough
+            case 0x1f: // underline
+                break;
+            case 0x03: // color
+            case 0x04: // color in RRGGBB format
             {
-                remove++;
-                QChar second = text.at(pos + 2);
-                if (second.isNumber())
-                    remove++;
+                const bool hex = symbol.unicode() == 0x04;
+                const int min_digits = hex ? 6 : 1;
+                const int max_digits = hex ? 6 : 2;
+                const int foreground = skipColor(text, position, min_digits, max_digits, hex);
+                if (foreground == position)
+                    break;
+                position = foreground;
+                // Comma is a part of the code only if there is a background color
+                if (position < text.size() && text.at(position) == ',')
+                {
+                    const int background = skipColor(text, position + 1, min_digits, max_digits, hex);
+                    if (background != position + 1)
+                        position = background;
+                }
+                break;
             }
-            text.remove(pos, remove);
+            default:
+                result.append(symbol);
+                break;
         }
     }
-    return text;
+    return result;
 }
 
 

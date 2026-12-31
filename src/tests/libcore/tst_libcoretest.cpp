@@ -45,6 +45,8 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCaseStripSpecial_data();
+        void testCaseStripSpecial();
         void testCaseHighlighter_data();
         void testCaseHighlighter();
 };
@@ -509,6 +511,34 @@ void LibcoreTest::testCaseHighlighter()
     highlighter.IsMatching(&item, &network);
     highlighter.CaseSensitive = case_sensitive;
     QCOMPARE(highlighter.IsMatching(&item, &network), result);
+}
+
+void LibcoreTest::testCaseStripSpecial_data()
+{
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("output");
+    QTest::newRow("empty") << "" << "";
+    QTest::newRow("plain") << QString::fromUtf8("P\xC5\x99\xC3\xADli\xC5\xA1, 1,2") << QString::fromUtf8("P\xC5\x99\xC3\xADli\xC5\xA1, 1,2");
+    QTest::newRow("all formats") << "\x02" "b\x1d" "i\x1f" "u\x1e" "s\x11" "m\x16" "r\x0f" "x" << "biusmrx";
+    QTest::newRow("color") << "\x03" "4red\x03 text" << "red text";
+    QTest::newRow("two digits") << "\x03" "04red" << "red";
+    QTest::newRow("three digits") << "\x03" "123" << "3";
+    QTest::newRow("background") << "\x03" "4,12red\x03" "1,2x" << "redx";
+    QTest::newRow("comma is text") << "\x03" "4,red" << ",red";
+    QTest::newRow("comma without color") << "\x03,4" << ",4";
+    QTest::newRow("on the end") << "text\x03" << "text";
+    QTest::newRow("number on the end") << "text\x03" "4" << "text";
+    QTest::newRow("comma on the end") << "text\x03" "4," << "text,";
+    QTest::newRow("background on the end") << "text\x03" "4,5" << "text";
+    QTest::newRow("hex") << "\x04" "ff00AAred\x04" "ff0000,00ff00x\x04" << "redx";
+    QTest::newRow("incomplete hex") << "\x04" "ff00x" << "ff00x";
+}
+
+void LibcoreTest::testCaseStripSpecial()
+{
+    QFETCH(QString, input);
+    QFETCH(QString, output);
+    QCOMPARE(GrumpyIRC::Generic::StripSpecial(input), output);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)
