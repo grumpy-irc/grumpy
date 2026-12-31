@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef IRCSESSION_H
 #define IRCSESSION_H
@@ -107,6 +107,8 @@ namespace GrumpyIRC
             libircclient::User *GetSelfNetworkID(Scrollback *scrollback) override;
             //! Used mostly only for synchronization with grumpyd
             virtual void RegisterChannel(libircclient::Channel *channel, Scrollback *scrollback);
+            //! Used when a window for private messages was open by grumpyd, so that it belongs to this session
+            void RegisterUserWindow(Scrollback *scrollback);
             void RetrieveChannelExceptionList(Scrollback *scrollback, const QString& channel_name);
             void RetrieveChannelInviteList(Scrollback *scrollback, const QString& channel_name);
             void RetrieveChannelBanList(Scrollback *scrollback, QString channel_name) override;

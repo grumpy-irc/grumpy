@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "core.h"
 #include "certificatetrust.h"
@@ -614,6 +614,14 @@ void IRCSession::RegisterChannel(libircclient::Channel *channel, Scrollback *scr
     this->channels.insert(channel->GetName().toLower(), scrollback);
     if (!this->GetNetwork()->GetChannel(channel->GetName()))
         this->GetNetwork()->_st_InsertChannel(channel);
+}
+
+void IRCSession::RegisterUserWindow(Scrollback *scrollback)
+{
+    if (this->users.values().contains(scrollback))
+        return;
+    this->users.insert(scrollback->GetTarget().toLower(), scrollback);
+    scrollback->SetNetwork(this->GetNetwork());
 }
 
 void IRCSession::RetrieveChannelExceptionList(Scrollback *scrollback, const QString& channel_name)

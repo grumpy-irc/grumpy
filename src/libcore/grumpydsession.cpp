@@ -1161,6 +1161,12 @@ void GrumpydSession::processSResync(const QHash<QString, QVariant> &parameters)
         // get a list of users in this channel and fill them up to scrollback info
         foreach (libircclient::User *user, channel->GetUsers())
             result->UserListChange(user->GetNick(), user, UserListChange_Insert);
+    } else if (result->GetType() == ScrollbackType_User && parameters.contains("network_id"))
+    {
+        // Session must know about this window, otherwise it can't be closed later
+        IRCSession *session = this->GetSession(parameters["network_id"].toUInt());
+        if (session)
+            session->RegisterUserWindow(result);
     }
 }
 
@@ -1241,10 +1247,14 @@ void GrumpydSession::processRemove(const QHash<QString, QVariant> &parameters)
             throw new GrumpyIRC::Exception("Hash table is not consistent with server", BOOST_CURRENT_FUNCTION);
 
         this->sessionList.remove(scrollback);
+        // All these windows are going to be deleted
+        foreach (Scrollback *window, session->GetScrollbacks())
+            this->scrollbackHash.remove(window->GetOriginalID());
         session->RequestRemove(scrollback);
         delete session;
         return;
     }
+    this->scrollbackHash.remove(scrollback->GetOriginalID());
     session->RequestRemove(scrollback);
 }
 
