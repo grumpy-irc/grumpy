@@ -56,6 +56,9 @@ namespace GrumpyIRC
             QList<char> GetSeparators();
             bool IsDisabledMessage(const QString &id);
             void SetDisabledMessage(bool enabled, const QString &id);
+            //! Returns true if user doesn't want to be asked this question anymore and answer is always yes
+            bool IsAlwaysYes(const QString &id);
+            void SetAlwaysYes(bool enabled, const QString &id);
             QString GetName();
             QString GetNick();
             QString GetLineFormat();

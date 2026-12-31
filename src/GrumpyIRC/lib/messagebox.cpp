@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "messagebox.h"
 #include "grumpyconf.h"
@@ -34,7 +34,7 @@ void MessageBox::Error(QString title, QString message, QWidget *parent)
 
 MessageBoxResponse MessageBox::Question(QString id, QString title, QString message, QWidget *parent)
 {
-    if (CONF->IsDisabledMessage(id))
+    if (CONF->IsAlwaysYes(id))
         return MessageBoxResponse_Yes;
     MessageBox mb(id, title, message, parent);
     return mb.Exec(MessageBoxType_Question);
@@ -99,12 +99,18 @@ MessageBoxResponse MessageBox::Exec(MessageBoxType type)
         case MessageBoxType_Question:
             this->ui->pushNO->setVisible(true);
             this->ui->pushYES->setVisible(true);
+            this->ui->checkBox->setText("Don't ask me again and always answer Yes");
             break;
     }
     this->result = MessageBoxResponse_Cancel;
     this->exec();
     if (this->ui->checkBox->isChecked())
-        CONF->SetDisabledMessage(true, this->_id);
+    {
+        if (type != MessageBoxType_Question && type != MessageBoxType_QuestionCancel)
+            CONF->SetDisabledMessage(true, this->_id);
+        else if (this->result == MessageBoxResponse_Yes)
+            CONF->SetAlwaysYes(true, this->_id);
+    }
 
     return this->result;
 }

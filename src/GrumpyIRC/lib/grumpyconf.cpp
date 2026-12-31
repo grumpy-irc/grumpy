@@ -107,6 +107,20 @@ void GrumpyConf::SetDisabledMessage(bool enabled, const QString &id)
     GCFG->SetValue("messages.disabled." + id, enabled);
 }
 
+bool GrumpyConf::IsAlwaysYes(const QString &id)
+{
+    // Older versions stored questions together with other messages in "messages.disabled", no matter what the answer was,
+    // so these can't be trusted
+    if (!GCFG->Contains("messages.always_yes." + id))
+        return false;
+    return GCFG->GetValueAsBool("messages.always_yes." + id);
+}
+
+void GrumpyConf::SetAlwaysYes(bool enabled, const QString &id)
+{
+    GCFG->SetValue("messages.always_yes." + id, enabled);
+}
+
 QString GrumpyConf::GetName()
 {
     return GCFG->GetValueAsString("name", "Grumpy Chat");
