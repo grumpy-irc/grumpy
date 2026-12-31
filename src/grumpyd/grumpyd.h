@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef GRUMPYD_H
 #define GRUMPYD_H
@@ -41,8 +41,7 @@ namespace GrumpyIRC
 
         public slots:
             void Main();
-            //! Executed by timer - some objects (threads) can't delete themselves, due to Qt bug, this timer will check if threads are terminated
-            //! and deletes them from memory periodically
+            //! Executed by timer - deletes sessions of clients that are disconnected
             void MemoryCleanup();
             //! Executed by timer - reconnect to database if needed and store everything what couldn't be stored before
             void SaveUnsaved();

@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <QCryptographicHash>
 #include <QStringList>
@@ -197,7 +197,7 @@ void User::closeEverything()
     // Clear the lists first, so that nothing is sent to these sessions anymore
     QList<Session*> gp = this->sessions_gp;
     this->sessions_gp.clear();
-    // These are deleted later, when their threads finish
+    // These are deleted later by Session::DeleteOffline()
     foreach (Session *session, gp)
         session->DropUser();
 

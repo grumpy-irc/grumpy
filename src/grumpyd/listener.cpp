@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "listener.h"
 #include "session.h"
@@ -22,8 +22,7 @@ Listener::Listener(bool ssl)
 
 void Listener::incomingConnection(qintptr socketDescriptor)
 {
-    Session *session = new Session(socketDescriptor, this->usingSSL);
-    connect(session, SIGNAL(finished()), session, SLOT(deleteLater()));
-    session->start();
+    // This is deleted by Session::DeleteOffline() when the connection is closed
+    new Session(socketDescriptor, this->usingSSL);
 }
 

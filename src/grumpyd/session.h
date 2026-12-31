@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SESSION_H
 #define SESSION_H
@@ -16,11 +16,9 @@
 #include "../libcore/definitions.h"
 #include <QObject>
 #include <QHash>
-#include <QThread>
 #include <QList>
 #include <QTcpSocket>
 #include <QString>
-#include <QMutex>
 #include "../libgp/gp.h"
 
 namespace GrumpyIRC
@@ -28,27 +26,17 @@ namespace GrumpyIRC
     class Scrollback;
     class User;
 
-    class Session : public QThread
+    class Session : public QObject
     {
-            enum State
-            {
-                State_Login,
-                State_Open,
-                State_Killing,
-                State_Exiting,
-                State_Offline
-            };
-
             Q_OBJECT
         public:
             static QList<Session*> Sessions();
-            //! Cleanup all terminated sessions from memory, this used to be part of control thread, but clearly it was leading to segfaults randomly
-            //! so this central function was created instead that needs to run from main loop
+            //! Delete all sessions that are not running anymore. Sessions can't delete themselves, because they are closed while they or
+            //! their protocol are still being used, so this needs to run from main loop. Nothing else is allowed to delete a session.
             static void DeleteOffline();
 
             Session(qintptr socket_ptr, bool ssl);
             ~Session() override;
-            void run() override;
             unsigned long GetSID();
             bool IsAuthorized(const QString &permission);
             //! Transfer data to every session this user has, so that every session connected as this user receives it
@@ -62,11 +50,11 @@ namespace GrumpyIRC
             void DropUser();
             void Shutdown();
             void Disconnect();
+            //! False since the connection is closed, such session is only waiting for DeleteOffline()
             bool IsRunning;
             bool IsAway;
             QString AwayReason;
             int MaxScrollbackSyncItems;
-            State SessionState;
 
         private slots:
             void OnDisconnected();
@@ -85,7 +73,6 @@ namespace GrumpyIRC
             void commandFailed(gp_command_t text, const QString &message, const QString &source);
             static unsigned long lSID;
             static QList<Session*> SessionList;
-            static QMutex *sessions_lock;
 
             void processSniffer(QHash<QString, QVariant> parameters);
             void processLogin(QHash<QString, QVariant> parameters);
@@ -123,7 +110,6 @@ namespace GrumpyIRC
             QTcpSocket *socket;
             QString peer;
             bool usingSsl;
-            bool threadRunning = true;
             User *loggedUser;
             libgp::GP *protocol;
             unsigned long SID;

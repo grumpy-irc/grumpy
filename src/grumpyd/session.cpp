@@ -40,7 +40,6 @@
 
 using namespace GrumpyIRC;
 
-QMutex *Session::sessions_lock = new QMutex();
 QList<Session*> Session::SessionList;
 unsigned long Session::lSID = 0;
 
@@ -51,14 +50,12 @@ QList<Session *> Session::Sessions()
 
 void Session::DeleteOffline()
 {
-    sessions_lock->lock();
     // Create a copy of session list, we can't use the main one because sessions need to access it when
     // they are being deleted
     QList<Session*> sl = QList<Session*>(SessionList);
-    sessions_lock->unlock();
     foreach (Session *s, sl)
     {
-        if (s->SessionState == State_Offline && !s->threadRunning)
+        if (!s->IsRunning)
             delete s;
     }
 }
@@ -71,9 +68,9 @@ Session::Session(qintptr socket_ptr, bool ssl)
     this->protocol = nullptr;
     this->loggedUser = nullptr;
     this->MaxScrollbackSyncItems = 80;
-    sessions_lock->lock();
     this->SID = lSID++;
-    sessions_lock->unlock();
+    // From now on this session is owned by this list
+    SessionList.append(this);
     QSslSocket *ssl_socket = nullptr;
     if (ssl)
     {
@@ -89,19 +86,14 @@ Session::Session(qintptr socket_ptr, bool ssl)
     if (!this->socket->setSocketDescriptor(socket_ptr))
     {
         GRUMPY_ERROR("Unable to set socket descriptor " + QString::number(socket_ptr) + " for new session");
-        this->SessionState = State_Offline;
         delete this->socket;
         this->socket = nullptr;
         return;
     }
     this->peer = this->socket->peerAddress().toString();
     this->IsRunning = true;
-    sessions_lock->lock();
-    SessionList.append(this);
-    sessions_lock->unlock();
     this->protocol = new libgp::GP(socket);
     this->protocol->SetCompression(6);
-    this->SessionState = State_Login;
     connect(this->protocol, SIGNAL(Event_IncomingCommand(gp_command_t,QHash<QString,QVariant>)), this, SLOT(OnCommand(gp_command_t,QHash<QString,QVariant>)));
     connect(this->protocol, SIGNAL(Event_Disconnected()), this, SLOT(OnDisconnected()));
     connect(this->protocol, SIGNAL(Event_ConnectionFailed(QString,int)), this, SLOT(OnGPError(QString,int)));
@@ -118,9 +110,7 @@ Session::Session(qintptr socket_ptr, bool ssl)
 
 Session::~Session()
 {
-    sessions_lock->lock();
     SessionList.removeOne(this);
-    sessions_lock->unlock();
     // deletion of socket is performed by destructor of protocol
     GRUMPY_LOG("Session " + QString::number(this->SID) + " for " + this->peer + " destroyed");
     delete this->protocol;
@@ -129,21 +119,6 @@ Session::~Session()
         // Remove the session from list of sessions this user has open
         this->loggedUser->RemoveSession(this);
     }
-}
-
-void Session::run()
-{
-    if (this->SessionState == State_Offline)
-    {
-        this->threadRunning = false;
-        return;
-    }
-    while(this->IsRunning)
-        sleep(1);
-
-    // exit the session
-    this->SessionState = State_Offline;
-    this->threadRunning = false;
 }
 
 unsigned long Session::GetSID()
@@ -232,7 +207,6 @@ void Session::Shutdown()
 
 void Session::Disconnect()
 {
-    this->SessionState = State_Killing;
     this->IsRunning = false;
     this->protocol->Disconnect();
     this->socket = nullptr;
@@ -240,7 +214,6 @@ void Session::Disconnect()
 
 void Session::OnDisconnected()
 {
-    this->SessionState = State_Exiting;
     this->IsRunning = false;
     this->socket = nullptr;
 }
@@ -1228,7 +1201,6 @@ void Session::processPacket(gp_command_t text, const QHash<QString, QVariant> &p
 void Session::OnGPError(QString text, int code)
 {
     GRUMPY_LOG("SID " + QString::number(this->SID) + " connection terminated. Failure code " + QString::number(code) + ": " + text);
-    this->SessionState = State_Offline;
     this->IsRunning = false;
     this->socket = nullptr;
 }
