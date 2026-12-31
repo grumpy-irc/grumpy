@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "autocompletionengine.h"
 #include "core.h"
@@ -72,18 +72,8 @@ AutocompletionInformation AutocompletionEngine::Execute(AutocompletionInformatio
     if (!word.isEmpty())
     {
         QList<QString> ulist;
-        bool is_start = true;
-        int position = input.Position;
-        while (position > 0)
-        {
-            if (input.FullText[position--] == ' ')
-            {
-                is_start = false;
-                break;
-            }
-        }
         // if we are on start of the sentence, we want to put colon to nickname, otherwise just complete it
-        if (is_start)
+        if (start == 0)
         {
             foreach (QString ux, users)
                 ulist << ux + ": ";
@@ -110,37 +100,20 @@ QString AutocompletionEngine::replaceWord(QString source, int start, QString sw,
 
 QString AutocompletionEngine::getIsolatedWord(AutocompletionInformation input, int *start_pos)
 {
-    QString source = input.FullText;
-    int start = input.Position;
-    // we need to shift start 1 position back, but only if we can
-    if (start > 0)
-        start--;
-    int end = input.Position;
+    const QString source = input.FullText;
+    const int size = static_cast<int>(source.size());
+    // cursor is always between characters, so this one is the first one after it
+    const int position = qBound(0, input.Position, size);
+    int start = position;
+    int end = position;
     // first go backwards
-    while (start > 0)
-    {
-        char symbol = source[start-1].toLatin1();
-        if (this->WordSeparators.contains(symbol))
-        {
-            // we reached the start of currently selected word
-            break;
-        }
+    while (start > 0 && !this->WordSeparators.contains(source.at(start - 1)))
         start--;
-    }
-    while (end < source.size())
-    {
-        char symbol = source[end+1].toLatin1();
-        if (this->WordSeparators.contains(symbol))
-        {
-            // we reached the EOW of currently selected word
-            break;
-        }
+    // now find the end of word
+    while (end < size && !this->WordSeparators.contains(source.at(end)))
         end++;
-    }
-    // let's hope this calculation makes sense
-    int length = end - start;
-    *start_pos = input.Position - length;
-    return source.mid(start, length);
+    *start_pos = start;
+    return source.mid(start, end - start);
 }
 
 QString AutocompletionEngine::getSimilar(QList<QString> words, QString hint)
@@ -192,8 +165,12 @@ AutocompletionInformation AutocompletionEngine::processList(QList<QString> list_
     } else if (potential_candidates.count() == 1)
     {
         // we got an exact match that we need to autocomplete to
-        results.FullText = this->replaceWord(full_text, start, word, potential_candidates.at(0));
-        results.Position = start + potential_candidates[0].size();
+        QString result = potential_candidates.at(0);
+        results.Position = static_cast<int>(start + result.size());
+        // there already is a space if the word is not the last one, we don't want to have 2 of them
+        if (result.endsWith(' ') && full_text.mid(start + word.size(), 1) == " ")
+            result.chop(1);
+        results.FullText = this->replaceWord(full_text, start, word, result);
         return results;
     }
     *success = false;

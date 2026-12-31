@@ -3,6 +3,7 @@
 #include <QtTest>
 #include <QJSEngine>
 #include <QJSValue>
+#include "../../libcore/autocompletionengine.h"
 #include "../../libcore/certificatetrust.h"
 #include "../../libcore/exception.h"
 #include "../../libcore/configuration.h"
@@ -39,6 +40,8 @@ class LibcoreTest : public QObject
         void testCaseCommandNames();
         void testCaseConfigurationRemove();
         void testCaseScrollbackState();
+        void testCaseAutocompletion_data();
+        void testCaseAutocompletion();
 };
 
 // Self-signed certificate for irc.example.org
@@ -405,6 +408,56 @@ void LibcoreTest::testCaseScrollbackState()
     scrollback.LoadHash(hash);
     QCOMPARE(scrollback.GetState(), ScrollbackState_Normal);
     QCOMPARE(modified.count(), 3);
+}
+
+void LibcoreTest::testCaseAutocompletion_data()
+{
+    // Pipe stands for cursor
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("output");
+    QTest::newRow("empty") << "|" << "";
+    QTest::newRow("nick") << "ali|" << "alice: |";
+    QTest::newRow("nick, cursor inside") << "a|li" << "alice: |";
+    QTest::newRow("nick, cursor on start") << "|ali" << "alice: |";
+    QTest::newRow("nick before other word") << "ali| how are you" << "alice: |how are you";
+    QTest::newRow("nick before other word, cursor inside") << "al|i how are you" << "alice: |how are you";
+    QTest::newRow("nick inside of sentence") << "hello ali| how are you" << "hello alice| how are you";
+    QTest::newRow("nick inside of sentence, cursor inside") << "hello a|li how are you" << "hello alice| how are you";
+    QTest::newRow("nick on end of sentence") << "hello ali|" << "hello alice|";
+    QTest::newRow("one letter") << "b| x" << "bob: |x";
+    QTest::newRow("last letter") << "hello b|" << "hello bob|";
+    QTest::newRow("after space") << "ali |" << "";
+    QTest::newRow("between spaces") << "ali | bob" << "";
+    QTest::newRow("before word") << "hello |ali" << "hello alice|";
+    QTest::newRow("more nicks") << "hello ca| x" << "hello carl| x";
+    QTest::newRow("unknown") << "hello xyz| ali" << "";
+    QTest::newRow("czech") << QString::fromUtf8("\xC5\xBElu\xC5\xA5 \xC5\xBE" "a| x") << QString::fromUtf8("\xC5\xBElu\xC5\xA5 \xC5\xBE" "aneta| x");
+    QTest::newRow("channel") << "/join #gr|" << "/join #grumpy|";
+    QTest::newRow("channel, cursor inside") << "see #g|r now" << "see #grumpy| now";
+    QTest::newRow("command") << "/jo|" << "/join |";
+    QTest::newRow("command, cursor inside") << "/j|o #grumpy" << "/join |#grumpy";
+    QTest::newRow("command inside of sentence") << "hello /jo|" << "";
+}
+
+void LibcoreTest::testCaseAutocompletion()
+{
+    using namespace GrumpyIRC;
+    QFETCH(QString, input);
+    QFETCH(QString, output);
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    Core core;
+    core.InitCfg(home.path());
+    AutocompletionEngine engine;
+    AutocompletionInformation information;
+    information.Position = static_cast<int>(input.indexOf('|'));
+    information.FullText = QString(input).remove('|');
+    const QList<QString> users = QList<QString>() << "alice" << "bob" << "carl" << "carla" << QString::fromUtf8("\xC5\xBE" "aneta");
+    AutocompletionInformation result = engine.Execute(information, QList<QString>() << "join" << "part", users, QList<QString>() << "#grumpy" << "#other");
+    QCOMPARE(result.Success, !output.isEmpty());
+    if (result.Success)
+        result.FullText.insert(result.Position, '|');
+    QCOMPARE(result.FullText, output);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)
