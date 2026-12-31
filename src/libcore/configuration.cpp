@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "configuration.h"
 #include <QStringList>
@@ -70,6 +70,7 @@ void Configuration::RemoveValue(const QString &key)
     }
 
     this->Options.remove(key);
+    this->removedOptions.insert(key);
 }
 
 QString Configuration::GetValueAsString(const QString &key, const QString &default_value)
@@ -98,6 +99,7 @@ int Configuration::GetValueAsInt(const QString &key, int none)
 
 void Configuration::SetValue(const QString &key, const QVariant &value)
 {
+    this->removedOptions.remove(key);
     if (!this->Options.contains(key))
         this->Options.insert(key, value);
 
@@ -240,6 +242,11 @@ void Configuration::Save()
         settings = new QSettings(CONFIGURATION_FILE, QSettings::IniFormat);
     else
         settings = new QSettings(this->configuration_path, QSettings::IniFormat);
+    // Don't remove everything we don't know, the file can be shared with another instance that is running. This must be done first,
+    // because it also removes everything that is stored under this key
+    foreach (const QString &key, this->removedOptions)
+        settings->remove(key);
+    this->removedOptions.clear();
     foreach (QString key, this->Options.keys())
         settings->setValue(key, this->Options[key]);
     settings->sync();

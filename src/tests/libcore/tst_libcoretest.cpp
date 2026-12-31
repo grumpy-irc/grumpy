@@ -37,6 +37,7 @@ class LibcoreTest : public QObject
         void testCaseSplitMessage();
         void testCaseSplitMessageParts();
         void testCaseCommandNames();
+        void testCaseConfigurationRemove();
 };
 
 // Self-signed certificate for irc.example.org
@@ -325,6 +326,47 @@ void LibcoreTest::testCaseCommandNames()
     delete script;
     QVERIFY(!processor->Exists("ut.own"));
     QVERIFY(processor->Exists("ut.first"));
+}
+
+void LibcoreTest::testCaseConfigurationRemove()
+{
+    using GrumpyIRC::Configuration;
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    const QString file = home.path() + "/test.ini";
+    Configuration first;
+    first.SetAlternativeConfigFile(file);
+    first.SetValue("keep", 1);
+    first.SetValue("remove", 2);
+    first.SetValue("restore", 3);
+    first.Extension_SetValue("script", "keep", 4);
+    first.Extension_SetValue("script", "remove", 5);
+    first.Save();
+
+    // Another instance that is using the same file
+    Configuration second;
+    second.SetAlternativeConfigFile(file);
+    second.Load();
+    second.SetValue("another", 6);
+    second.Save();
+
+    first.RemoveValue("remove");
+    first.RemoveValue("unknown");
+    first.RemoveValue("restore");
+    first.SetValue("restore", 7);
+    first.Extension_RemoveValue("script", "remove");
+    first.Save();
+
+    Configuration loaded;
+    loaded.SetAlternativeConfigFile(file);
+    loaded.Load();
+    QVERIFY(!loaded.Contains("remove"));
+    QVERIFY(!loaded.Extension_Contains("script", "remove"));
+    QCOMPARE(loaded.GetValueAsInt("keep"), 1);
+    QCOMPARE(loaded.GetValueAsInt("restore"), 7);
+    QCOMPARE(loaded.Extension_GetValueAsInt("script", "keep"), 4);
+    // Options of the other instance are preserved
+    QCOMPARE(loaded.GetValueAsInt("another"), 6);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

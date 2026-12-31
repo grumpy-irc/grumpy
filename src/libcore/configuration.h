@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef CONFIGURATION_H
 #define CONFIGURATION_H
@@ -20,6 +20,7 @@
 #include <QVariant>
 #include <QDateTime>
 #include <QHash>
+#include <QSet>
 
 namespace GrumpyIRC
 {
@@ -87,6 +88,8 @@ namespace GrumpyIRC
             QString configuration_path;
             QString home_path;
             QHash<QString, QVariant> Options;
+            //! Options that were removed since the last save and need to be removed from the file as well
+            QSet<QString> removedOptions;
             QDateTime startupDateTime;
         private:
             inline QString mkExt(QString e, QString k) { return "ext_" + e + "/" + k; }
