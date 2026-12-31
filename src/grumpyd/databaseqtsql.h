@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2020
+// Copyright (c) Petr Bena 2018 - 2026
 
 #ifndef DATABASEQTSQL_H
 #define DATABASEQTSQL_H
@@ -53,6 +53,10 @@ namespace GrumpyIRC
             void UpdateScrollback(User *owner, Scrollback *sx) override;
             void UpdateNetwork(IRCSession *session) override;
             void StoreItem(User *owner, Scrollback *scrollback, ScrollbackItem *item) override;
+            void StoreItems(User *owner, Scrollback *scrollback, const QList<ScrollbackItem> &items) override;
+            void BeginTransaction() override;
+            void CommitTransaction() override;
+            void RollbackTransaction() override;
             void UpdateRoles() override;
             QHash<QString, QVariant> GetConfiguration(user_id_t user) override;
             void SetConfiguration(user_id_t user, QHash<QString, QVariant> data) override;

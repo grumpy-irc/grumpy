@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef VIRTUALSCROLLBACK_H
 #define VIRTUALSCROLLBACK_H
@@ -46,6 +46,13 @@ namespace GrumpyIRC
             //! Store everything what isn't in database yet (only some of the messages if there is a lot of them). This is
             //! used where there is nobody to handle an exception, when it fails it returns false and it's repeated later.
             bool Save();
+            //! Write messages that wait for database to a transaction that is currently open, returns how many of them. They keep waiting
+            //! until BatchStored() is called, so nothing is lost if this transaction fails. Throws an exception if it's not possible.
+            int StoreBatch(int max);
+            //! Transaction with this number of messages was commited
+            void BatchStored(int count);
+            //! Number of messages that can be stored by StoreBatch()
+            int GetBatchSize() const;
             bool IsStored() const { return this->stored; }
             bool HasUnsaved() const { return this->owner && (!this->stored || !this->unsavedItems.isEmpty()); }
             int GetUnsavedCount() const { return this->unsavedItems.size(); }
@@ -60,7 +67,6 @@ namespace GrumpyIRC
                 int Refused;
             };
 
-            void saveItem(ScrollbackItem &item);
             void queueItem(const ScrollbackItem &item);
             User *owner;
             //! This window exists in database

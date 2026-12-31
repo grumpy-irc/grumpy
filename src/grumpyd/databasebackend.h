@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef DATABASEBACKEND_H
 #define DATABASEBACKEND_H
@@ -16,6 +16,7 @@
 #include "../libcore/definitions.h"
 
 #include <QHash>
+#include <QList>
 
 namespace GrumpyIRC
 {
@@ -56,6 +57,12 @@ namespace GrumpyIRC
             virtual void StoreScrollback(User *owner, Scrollback *sx)=0;
             virtual void UpdateNetwork(IRCSession *session)=0;
             virtual void StoreItem(User *owner, Scrollback *scrollback, ScrollbackItem *item)=0;
+            //! Store more messages of one window at once, this must be called between BeginTransaction() and CommitTransaction()
+            virtual void StoreItems(User *owner, Scrollback *scrollback, const QList<ScrollbackItem> &items);
+            //! Following functions throw an exception on failure, except of rollback, which is only used when something already failed
+            virtual void BeginTransaction() {}
+            virtual void CommitTransaction() {}
+            virtual void RollbackTransaction() {}
             virtual void UpdateRoles()=0;
             virtual QHash<QString, QVariant> GetConfiguration(user_id_t user)=0;
             virtual void SetConfiguration(user_id_t user, QHash<QString, QVariant> data)=0;

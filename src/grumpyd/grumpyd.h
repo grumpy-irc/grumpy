@@ -18,6 +18,7 @@
 #include "listener.h"
 #include <QObject>
 #include <QTimer>
+#include <QElapsedTimer>
 
 namespace GrumpyIRC
 {
@@ -38,6 +39,9 @@ namespace GrumpyIRC
             Grumpyd();
             ~Grumpyd();
             void Kill();
+            //! Called when there are new messages for database, they are stored within a moment together with all others
+            //! \param now store them immediately, because there is too many of them
+            void ScheduleSave(bool now);
 
         public slots:
             void Main();
@@ -50,6 +54,13 @@ namespace GrumpyIRC
             void initScripts();
             //! Returns false if there is something left because the time is up
             bool saveUnsaved(int max_time);
+            //! Store messages of all windows in one transaction, returns false if it failed, nothing is stored in that case
+            //! \param more set to true if there is something left, because there is a limit for one transaction
+            bool saveBatch(const QElapsedTimer &time, int max_time, bool *more);
+            //! Last attempt to store something failed, it's repeated only from time to time
+            bool saveFailed = false;
+            //! Transaction with many messages failed, so we need to store them separately in order to find which one is wrong
+            bool saveSeparately = false;
             DatabaseBackend *databaseBackend = nullptr;
             QTimer *tClean;
             QTimer *tSave;

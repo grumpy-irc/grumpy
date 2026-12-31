@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "../libcore/core.h"
 #include "../libcore/eventhandler.h"
@@ -22,9 +22,13 @@
 #include "virtualscrollback.h"
 #include "user.h"
 #include "session.h"
+#include <algorithm>
 
 // Maximum number of messages in a window that wait for database, so that we don't run out of memory if it never works again
 #define MAX_UNSAVED_ITEMS       2000
+// If more messages than this wait in one window, they are stored immediately. This is what slows down a server or client which
+// sends messages faster than database can store them.
+#define SAVE_NOW_ITEMS          500
 // Number of messages stored by a single call of Save()
 #define SAVE_BATCH_SIZE         100
 // How many times we try to store a message that database refuses
@@ -59,7 +63,28 @@ QList<QVariant> VirtualScrollback::OriginFetchBacklog(scrollback_id_t from, unsi
 
 QList<QVariant> VirtualScrollback::FetchBacklog(scrollback_id_t from, unsigned int size)
 {
-    return Grumpyd::GetBackend()->FetchBacklog(this, from, size);
+    QList<QVariant> result = Grumpyd::GetBackend()->FetchBacklog(this, from, size);
+    if (from > this->GetLastID())
+        return result;
+    // Newest messages don't need to be in database yet
+    QHash<scrollback_id_t, QVariant> missing;
+    scrollback_id_t first = from > size ? from - size : 0;
+    foreach (const UnsavedItem &unsaved, this->unsavedItems)
+    {
+        ScrollbackItem item = unsaved.Item;
+        if (item.GetID() >= first && item.GetID() < from)
+            missing.insert(item.GetID(), QVariant(item.ToHash()));
+    }
+    if (missing.isEmpty())
+        return result;
+    foreach (const QVariant &item, result)
+        missing.insert(item.toHash()["_id"].toUInt(), item);
+    QList<scrollback_id_t> ids = missing.keys();
+    std::sort(ids.begin(), ids.end());
+    result.clear();
+    foreach (scrollback_id_t id, ids)
+        result.append(missing[id]);
+    return result;
 }
 
 void VirtualScrollback::Sync()
@@ -155,24 +180,32 @@ bool VirtualScrollback::Save()
     return true;
 }
 
-void VirtualScrollback::saveItem(ScrollbackItem &item)
+int VirtualScrollback::GetBatchSize() const
 {
-    // Don't try it with every message when database doesn't work, it can take a long time to fail
-    if (this->HasUnsaved() || !Grumpyd::GetBackend()->IsConnected())
-    {
-        this->queueItem(item);
-        return;
-    }
-    try
-    {
-        Grumpyd::GetBackend()->StoreItem(this->owner, this, &item);
-    } catch (Exception *ex)
-    {
-        // This is mostly called while processing data from IRC server, exception would terminate the whole daemon there
-        GRUMPY_ERROR("Unable to store message in window " + this->GetTarget() + " of user " + this->owner->GetName() + ", will try again later: " + ex->GetMessage());
-        delete ex;
-        this->queueItem(item);
-    }
+    if (!this->owner || !this->stored)
+        return 0;
+    // Message that was already refused is stored separately by Save(), it would break the whole transaction
+    int size = 0;
+    while (size < this->unsavedItems.size() && !this->unsavedItems.at(size).Refused)
+        size++;
+    return size;
+}
+
+int VirtualScrollback::StoreBatch(int max)
+{
+    int size = qMin(max, this->GetBatchSize());
+    QList<ScrollbackItem> items;
+    for (int i = 0; i < size; i++)
+        items.append(this->unsavedItems.at(i).Item);
+    Grumpyd::GetBackend()->StoreItems(this->owner, this, items);
+    return size;
+}
+
+void VirtualScrollback::BatchStored(int count)
+{
+    this->unsavedItems = this->unsavedItems.mid(count);
+    if (this->unsavedItems.isEmpty())
+        this->unsavedLost = false;
 }
 
 void VirtualScrollback::queueItem(const ScrollbackItem &item)
@@ -245,7 +278,9 @@ void VirtualScrollback::InsertText(ScrollbackItem item)
         return;
     }
     // let's check if this window belongs to a user which has clients
-    this->saveItem(item);
+    this->queueItem(item);
+    // Every write to database takes a lot of time and everyone needs to wait for it, so they are written in groups
+    Grumpyd::grumpyd->ScheduleSave(this->unsavedItems.size() >= SAVE_NOW_ITEMS);
     Session * xx = this->owner->GetAnyGPSession();
     if (!xx)
         return;

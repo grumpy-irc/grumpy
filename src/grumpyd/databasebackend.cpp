@@ -8,9 +8,10 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "databasebackend.h"
+#include "../libcore/scrollbackitem.h"
 
 using namespace GrumpyIRC;
 
@@ -24,6 +25,8 @@ DatabaseBackend::~DatabaseBackend()
 
 }
 
-
-
-
+void DatabaseBackend::StoreItems(User *owner, Scrollback *scrollback, const QList<ScrollbackItem> &items)
+{
+    foreach (ScrollbackItem item, items)
+        this->StoreItem(owner, scrollback, &item);
+}

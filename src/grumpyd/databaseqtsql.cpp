@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2020
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "databaseqtsql.h"
 #include "grumpyconf.h"
@@ -669,62 +669,73 @@ void DatabaseQtSQL::UpdateNetwork(IRCSession *session)
 
 void DatabaseQtSQL::StoreItem(User *owner, Scrollback *scrollback, ScrollbackItem *item)
 {
-    //! \todo Updating last_id is probably not necessary, whole column could be dropped as last ID is updated when
-    //! items are being loaded anyway, updating last_id wasn't implemented for long time and barely caused
-    //! visible problems
-    // When we store new item, we should update last ID as well, but only in case this item is actually higher than last ID,
-    // otherwise it's probably a bug or DB is already corrupted, so we just issue a warning without any real update
-    bool update_last_id = true;
-    if ((scrollback->GetLastID()-1) > item->GetID())
+    this->BeginTransaction();
+    try
     {
-        GRUMPY_DEBUG("Warning, scrollback " + QString::number(scrollback->GetID()) + " storing item_id that is LOWER than last_id of scrollback"\
-                                                                                     " (" + QString::number(scrollback->GetLastID()-1) +
-                                                                                     " > " + QString::number(item->GetID()) + ")", 1);
-        update_last_id = false;
+        this->StoreItems(owner, scrollback, QList<ScrollbackItem>() << *item);
+        this->CommitTransaction();
+    } catch (Exception*)
+    {
+        this->RollbackTransaction();
+        throw;
     }
+}
+
+void DatabaseQtSQL::StoreItems(User *owner, Scrollback *scrollback, const QList<ScrollbackItem> &items)
+{
+    if (items.isEmpty())
+        return;
     QSqlQuery q(this->db);
     q.prepare("INSERT INTO scrollback_items (user_id, scrollback_id, date, type, nick, ident, host, text, item_id, self) VALUES "\
               "(:1, :2, :3, :4, :5, :6, :7, :8, :9, :10);");
-    q.bindValue(":1", QVariant(owner->GetID()));
-    q.bindValue(":2", QVariant(scrollback->GetOriginalID()));
-    q.bindValue(":3", QVariant(item->GetTime().toMSecsSinceEpoch()));
-    q.bindValue(":4", QVariant(static_cast<int>(item->GetType())));
-    q.bindValue(":5", QVariant(RemoveNull(item->GetUser().GetNick())));
-    q.bindValue(":6", QVariant(RemoveNull(item->GetUser().GetIdent())));
-    q.bindValue(":7", QVariant(RemoveNull(item->GetUser().GetHost())));
-    q.bindValue(":8", QVariant(RemoveNull(item->GetText())));
-    q.bindValue(":9", QVariant(item->GetID()));
-    q.bindValue(":10", QVariant(item->IsSelf()));
-
-    if (update_last_id)
-        this->db.transaction();
-
-    if (!q.exec())
+    scrollback_id_t last_id = 0;
+    foreach (ScrollbackItem item, items)
     {
-        if (update_last_id)
-            this->db.rollback();
-        throw new Exception("Unable to insert data to db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
+        q.bindValue(":1", QVariant(owner->GetID()));
+        q.bindValue(":2", QVariant(scrollback->GetOriginalID()));
+        q.bindValue(":3", QVariant(item.GetTime().toMSecsSinceEpoch()));
+        q.bindValue(":4", QVariant(static_cast<int>(item.GetType())));
+        q.bindValue(":5", QVariant(RemoveNull(item.GetUser().GetNick())));
+        q.bindValue(":6", QVariant(RemoveNull(item.GetUser().GetIdent())));
+        q.bindValue(":7", QVariant(RemoveNull(item.GetUser().GetHost())));
+        q.bindValue(":8", QVariant(RemoveNull(item.GetText())));
+        q.bindValue(":9", QVariant(item.GetID()));
+        q.bindValue(":10", QVariant(item.IsSelf()));
+        if (!q.exec())
+            throw new Exception("Unable to insert data to db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
+        if (item.GetID() > last_id)
+            last_id = item.GetID();
     }
 
-    if (update_last_id)
-    {
-        QSqlQuery update_sb(this->db);
-        update_sb.prepare("UPDATE scrollbacks SET last_item = :last_item WHERE user_id = :user_id AND original_id = :original_id;");
-        update_sb.bindValue(":last_item", item->GetID());
-        update_sb.bindValue(":user_id", owner->GetID());
-        update_sb.bindValue(":original_id", scrollback->GetOriginalID());
-        if (!update_sb.exec())
-        {
-            this->db.rollback();
-            throw new Exception("Unable to update scrollback last_id: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
-        }
-    }
-    if (update_last_id && !this->db.commit())
-    {
-        QString error = this->db.lastError().text();
-        this->db.rollback();
-        throw new Exception("Failed to commit insertion of new item: " + error, BOOST_CURRENT_FUNCTION);
-    }
+    //! \todo Updating last_id is probably not necessary, whole column could be dropped as last ID is updated when
+    //! items are being loaded anyway, updating last_id wasn't implemented for long time and barely caused
+    //! visible problems
+    // Messages that couldn't be stored before can have a lower ID than these which are already there
+    QSqlQuery update_sb(this->db);
+    update_sb.prepare("UPDATE scrollbacks SET last_item = :last_item WHERE user_id = :user_id AND original_id = :original_id AND last_item < :new_item;");
+    update_sb.bindValue(":last_item", last_id);
+    update_sb.bindValue(":user_id", owner->GetID());
+    update_sb.bindValue(":original_id", scrollback->GetOriginalID());
+    update_sb.bindValue(":new_item", last_id);
+    if (!update_sb.exec())
+        throw new Exception("Unable to update scrollback last_id: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
+}
+
+void DatabaseQtSQL::BeginTransaction()
+{
+    if (!this->db.transaction())
+        throw new Exception("Unable to begin transaction: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+}
+
+void DatabaseQtSQL::CommitTransaction()
+{
+    if (!this->db.commit())
+        throw new Exception("Unable to commit transaction: " + this->db.lastError().text(), BOOST_CURRENT_FUNCTION);
+}
+
+void DatabaseQtSQL::RollbackTransaction()
+{
+    this->db.rollback();
 }
 
 void DatabaseQtSQL::UpdateRoles()
