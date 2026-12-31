@@ -216,6 +216,8 @@ namespace GrumpyIRC
 
             virtual void processME(libircclient::Parser *px, QString message);
             virtual void free();
+            //! Must be called before every connection to server, forgets everything that belonged to previous one and starts the timers
+            void prepareConnection();
             virtual void SetDisconnected();
             virtual void SetDead();
             //! Returns a configuration of grumpy, this method is overriden by grumpyd so that it returns

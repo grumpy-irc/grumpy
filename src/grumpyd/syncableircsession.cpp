@@ -131,7 +131,7 @@ void SyncableIRCSession::Connect(libircclient::Network *Network)
 
 void SyncableIRCSession::Connect()
 {
-    this->free();
+    this->prepareConnection();
     delete this->network;
     libirc::ServerAddress server(this->_hostname, this->_ssl, this->_port, this->_nick, this->_password);
     this->network = new libircclient::Network(server, this->_name, this->encoding);
@@ -154,11 +154,6 @@ void SyncableIRCSession::Connect()
     this->network->SetDefaultUsername(this->owner->GetConfiguration()->GetValueAsString("user", "GrumpyChat https://github.com/grumpy-irc/grumpy"));
     this->network->Connect();
     (((VirtualScrollback*)this->systemWindow)->PartialSync());
-    this->timerULQueue.start(this->autoSyncULRateLimit);
-    if (this->autoSyncUserList)
-    {
-        this->timerUL.start(this->ulistUpdateTime);
-    }
 }
 
 void SyncableIRCSession::ResyncChannel(libircclient::Channel *channel)

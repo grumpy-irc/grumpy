@@ -221,8 +221,7 @@ void IRCSession::Connect(libircclient::Network *Network)
     if (this->IsConnected())
         throw new Exception("You can't connect to ircsession that is active, disconnect first", BOOST_CURRENT_FUNCTION);
 
-    this->free();
-    this->connectedOn = QDateTime::currentDateTime();
+    this->prepareConnection();
     this->systemWindow->InsertText("Connecting to " + Network->GetServerAddress() + ":" + QString::number(Network->GetPort()));
     this->_hostname = Network->GetServerAddress();
     this->_name = Network->GetNetworkName();
@@ -236,9 +235,6 @@ void IRCSession::Connect(libircclient::Network *Network)
     this->network = Network;
     this->connInternalSocketSignals();
     this->network->Connect();
-    this->timerULQueue.start(this->autoSyncULRateLimit);
-    if (this->autoSyncUserList)
-        this->timerUL.start(this->ulistUpdateTime);
 }
 
 void GrumpyIRC::IRCSession::SendMessage(Scrollback *scrollback, QString target, QString text)
@@ -537,6 +533,7 @@ void IRCSession::RequestReconnect(Scrollback *scrollback)
     if (!this->network)
         throw new Exception("You can't use this reconnect method for a network that never was connected", BOOST_CURRENT_FUNCTION);
 
+    this->prepareConnection();
     this->systemWindow->SetDead(false);
     foreach (Scrollback *s, this->GetUserScrollbacks())
         s->SetDead(false);
@@ -1457,6 +1454,18 @@ void IRCSession::free()
     this->ignoringExceptions.clear();
     this->ignoringWho.clear();
     this->ignoringInvites.clear();
+    this->retrievingWho.clear();
+    this->syncULQueue.clear();
+}
+
+void IRCSession::prepareConnection()
+{
+    this->free();
+    this->connectedOn = QDateTime::currentDateTime();
+    // These are stopped when we get disconnected
+    this->timerULQueue.start(this->autoSyncULRateLimit);
+    if (this->autoSyncUserList)
+        this->timerUL.start(this->ulistUpdateTime);
 }
 
 void IRCSession::SetDisconnected()
@@ -1468,6 +1477,7 @@ void IRCSession::SetDisconnected()
 void IRCSession::SetDead()
 {
     this->timerUL.stop();
+    this->timerULQueue.stop();
     foreach (Scrollback *sx, this->users)
         sx->SetDead(true);
     foreach (Scrollback *sx, this->channels)
