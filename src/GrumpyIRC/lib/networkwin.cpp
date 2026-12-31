@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2021
+// Copyright (c) Petr Bena 2021 - 2026
 
 #include "networkwin.h"
 #include <libcore/networkinfo.h>
@@ -69,8 +69,8 @@ void GrumpyIRC::NetworkWin::on_pushSave_clicked()
         NetworkInfo *network = new NetworkInfo(this->ui->le_Name->text(),
                                                this->ui->le_HostName->text(),
                                                this->ui->le_Port->text().toInt(),
-                                               this->ui->checkBox_SSL->isChecked(),
-                                               this->identityMap[this->ui->cb_IdentityNumber->currentIndex()]);
+                                               this->identityMap[this->ui->cb_IdentityNumber->currentIndex()],
+                                               this->ui->checkBox_SSL->isChecked());
         NetworkInfo::NetworksInfo.insert(network->ID, network);
         this->close();
         return;
