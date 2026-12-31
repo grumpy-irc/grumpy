@@ -653,24 +653,25 @@ void ScrollbackFrame::logItem(const ScrollbackItem &item)
         {
             // Logging to text files is enabled, construct the path and verify it's actually existing
             target_dir = CONF->GetContinuousLoggingPath() + Generic::String2ValidPath(this->GetWindowName());
-            if (!QDir().exists(target_dir))
+            const bool create = !QDir().exists(target_dir);
+            if (create && !QDir().mkpath(target_dir))
             {
-                GRUMPY_DEBUG("Creating path: " + target_dir, 1);
-                if (!QDir().mkpath(target_dir))
-                {
-                    GRUMPY_ERROR("Unable to create path: " + target_dir);
-                    this->loggingDisabled = true;
-                    return;
-                }
+                // This must be done first, because the error can be written to this window, which would get us here again
+                this->loggingDisabled = true;
+                GRUMPY_ERROR("Unable to create path: " + target_dir);
+                return;
             }
             this->cachedLogDirPath = target_dir + QDir().separator() + QDate::currentDate().toString("yyyy_MM_dd.txt");
+            // This can be written to this window as well, so the path must be already known here
+            if (create)
+                GRUMPY_DEBUG("Created path: " + target_dir, 1);
         }
         // Append text to file
         QFile log_file(this->cachedLogDirPath);
         if (!log_file.open(QIODevice::WriteOnly | QIODevice::Append))
         {
-            GRUMPY_ERROR("Unable to open file for writing: " + this->cachedLogDirPath);
             this->loggingDisabled = true;
+            GRUMPY_ERROR("Unable to open file for writing: " + this->cachedLogDirPath);
             return;
         }
         QString text = ItemToTXTString(item) + "\n";
