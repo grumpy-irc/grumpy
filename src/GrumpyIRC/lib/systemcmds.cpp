@@ -366,13 +366,21 @@ int SystemCmds::Server(SystemCommand *command, CommandArgs command_args)
     return 0;
 }
 
+static bool isChannelName(Scrollback *scrollback, const QString &name)
+{
+    libircclient::Network *network = scrollback->GetSession()->GetNetwork(scrollback);
+    if (!network)
+        return name.startsWith('#');
+    return network->IsChannel(name);
+}
+
 int SystemCmds::JOIN(SystemCommand *command, CommandArgs command_args)
 {
     (void)command;
 
     if (command_args.ParameterLine.isEmpty())
     {
-        GRUMPY_ERROR("You need to provide some channel names to join, they can be even separated by comma or space");
+        GRUMPY_ERROR("You need to provide some channel names to join, they can be even separated by comma or space and followed by keys");
         return 0;
     }
 
@@ -383,37 +391,50 @@ int SystemCmds::JOIN(SystemCommand *command, CommandArgs command_args)
         return 0;
     }
 
-    QList<QString> channel_list_t, channel_list_d;
-    if (command_args.ParameterLine.contains(" "))
-        channel_list_t = command_args.ParameterLine.split(' ');
-    if (command_args.ParameterLine.contains(","))
-        channel_list_t = command_args.ParameterLine.split(',');
-
-    if (channel_list_t.isEmpty())
+    // Channels can be separated by comma or space, every list of channels can be followed by list of keys, for example:
+    // #a,#b key_a,key_b
+    // #a key_a #b key_b
+    QStringList commands;
+    int first_channel = 0;
+    bool keys_allowed = false;
+    foreach (QString word, command_args.ParameterLine.split(' '))
     {
-        // Requested join for 1 item only
-        sx->GetSession()->SendRaw(sx, "JOIN " + command_args.ParameterLine);
-        // There is nothing else to do
-        return 0;
+        QStringList names;
+        foreach (QString name, word.split(','))
+        {
+            if (!name.isEmpty())
+                names.append(name);
+        }
+        if (names.isEmpty())
+            continue;
+
+        if (commands.isEmpty() || isChannelName(sx, names.first()))
+        {
+            first_channel = commands.count();
+            foreach (QString name, names)
+                commands.append("JOIN " + name);
+            keys_allowed = true;
+            continue;
+        }
+
+        // These are keys for previous channels, key can be empty if that channel has none
+        QStringList keys = word.split(',');
+        if (!keys_allowed || keys.count() > commands.count() - first_channel)
+        {
+            GRUMPY_ERROR("There are more keys than channels");
+            return 0;
+        }
+        for (int i = 0; i < keys.count(); i++)
+        {
+            if (!keys[i].isEmpty())
+                commands[first_channel + i] += " " + keys[i];
+        }
+        keys_allowed = false;
     }
 
-    foreach (QString c, channel_list_t)
-    {
-        c = c.replace(" ", "").replace(",", "");
-        channel_list_d.append(c);
-    }
-
-    foreach (QString channel, channel_list_d)
-        sx->GetSession()->SendRaw(sx, "JOIN " + channel);
+    foreach (QString join, commands)
+        sx->GetSession()->SendRaw(sx, join);
     return 0;
-}
-
-static bool isChannelName(Scrollback *scrollback, const QString &name)
-{
-    libircclient::Network *network = scrollback->GetSession()->GetNetwork(scrollback);
-    if (!network)
-        return name.startsWith('#');
-    return network->IsChannel(name);
 }
 
 int SystemCmds::KICK(SystemCommand *command, CommandArgs command_args)
