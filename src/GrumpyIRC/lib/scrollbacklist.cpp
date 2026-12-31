@@ -26,6 +26,7 @@
 #include "scrollbacklist_node.h"
 #include <QAction>
 #include <QMenu>
+#include <QPointer>
 #include <QDebug>
 #include <libcore/core.h>
 #include <libcore/exception.h>
@@ -362,13 +363,19 @@ void GrumpyIRC::ScrollbackList::on_treeView_customContextMenuRequested(const QPo
         }
     } else if (selectedItem == menuReconnectAll)
     {
-        // Walk through all windows that exist that are system and that are dead
+        // Walk through all windows that exist that are system and that are dead. Reconnecting of grumpyd deletes windows of all its
+        // networks, so we need to know which ones still exist
+        QList<QPointer<Scrollback>> windows;
         foreach (Scrollback *sx, Scrollback::ScrollbackList)
         {
-            if (sx->GetType() == ScrollbackType_System && sx->IsDead() && sx->GetSession() != nullptr)
+            if (sx->GetType() == ScrollbackType_System && sx->IsDead())
+                windows.append(sx);
+        }
+        foreach (const QPointer<Scrollback> &sx, windows)
+        {
+            if (sx && sx->GetSession() != nullptr)
                 sx->GetSession()->RequestReconnect(sx);
         }
-
     } else if (selectedItem == menuAuto)
     {
         if (wx->GetSession())
