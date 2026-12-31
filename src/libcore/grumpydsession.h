@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef GRUMPYDSESSION_H
 #define GRUMPYDSESSION_H
@@ -234,6 +234,8 @@ namespace GrumpyIRC
 
         private:
             void kill();
+            //! Delete all IRC sessions including their windows
+            void removeSessions();
             void processNewScrollbackItem(const QHash<QString, QVariant> &hash);
             void processNetwork(const QHash<QString, QVariant> &hash);
             void processULSync(const QHash<QString, QVariant> &hash);

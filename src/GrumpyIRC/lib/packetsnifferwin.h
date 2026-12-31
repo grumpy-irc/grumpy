@@ -8,13 +8,14 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef PACKETSNIFFERWIN_H
 #define PACKETSNIFFERWIN_H
 
 #include "grumpy_global.h"
 #include <QDialog>
+#include <QPointer>
 
 namespace Ui
 {
@@ -43,8 +44,9 @@ namespace GrumpyIRC
         private:
             QTimer *timer;
             Ui::PacketSnifferWin *ui;
-            GrumpydSession *grumpyd = nullptr;
-            IRCSession *irc = nullptr;
+            // These can be deleted while this window is waiting for data, for example when grumpyd is reconnected
+            QPointer<GrumpydSession> grumpyd;
+            QPointer<IRCSession> irc;
     };
 }
 

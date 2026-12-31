@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "skin.h"
 #include "packetsnifferwin.h"
@@ -63,6 +63,12 @@ void PacketSnifferWin::Load(GrumpydSession *session, IRCSession *network)
 
 void PacketSnifferWin::OnRefresh()
 {
+    if (!this->grumpyd || !this->irc)
+    {
+        this->ui->plainTextEdit->setPlainText("Network was disconnected before the data were received");
+        this->timer->stop();
+        return;
+    }
     if (this->grumpyd->GetLastSnifferUpdate(this->irc).isNull())
         return;
     QString text;

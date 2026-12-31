@@ -161,13 +161,7 @@ void GrumpydSession::RequestRemove(Scrollback *scrollback)
 
     if (scrollback == this->systemWindow)
     {
-        foreach(IRCSession *nw, this->sessionList.values())
-        {
-            nw->RequestRemove(nw->GetSystemWindow());
-            delete nw;
-        }
-        this->sessionList.clear();
-        this->scrollbackHash.clear();
+        this->removeSessions();
         delete this->gp;
         this->gp = nullptr;
         return;
@@ -427,10 +421,7 @@ void GrumpydSession::RequestReconnect(Scrollback *scrollback)
             return;
         }
         // Reconnect grumpyd
-        foreach(IRCSession *nw, this->sessionList.values())
-            nw->RequestRemove(nw->GetSystemWindow());
-        this->sessionList.clear();
-        this->scrollbackHash.clear();
+        this->removeSessions();
         delete this->gp;
         this->gp = nullptr;
         this->Connect();
@@ -828,6 +819,20 @@ void GrumpydSession::kill()
     this->freememory();
 }
 
+void GrumpydSession::removeSessions()
+{
+    foreach (IRCSession *session, this->sessionList.values())
+    {
+        // Windows which are not dead can't be removed
+        foreach (Scrollback *scrollback, session->GetScrollbacks())
+            scrollback->SetDead(true);
+        session->RequestRemove(session->GetSystemWindow());
+        delete session;
+    }
+    this->sessionList.clear();
+    this->scrollbackHash.clear();
+}
+
 void GrumpydSession::processNewScrollbackItem(const QHash<QString, QVariant> &hash)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
@@ -1110,9 +1115,8 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
 
     foreach (libircclient::User *user, resynced_channel.GetUsers())
     {
-        // we need to insert a copy of user, not just a pointer because the base class will be destroyed on end
-        // of this function and so will all its subclasses
-        channel->InsertUser(new libircclient::User(user));
+        // this inserts a copy of user, the original one will be destroyed on end of this function
+        channel->InsertUser(user);
         if (scrollback)
             scrollback->UserListChange(user->GetNick(), user, UserListChange_Insert, true);
     }
