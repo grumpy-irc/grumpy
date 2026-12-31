@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <QScrollBar>
 #include <QMenu>
@@ -359,6 +359,8 @@ static QString ItemToPlainText(const ScrollbackItem &item)
 void ScrollbackFrame::_insertText_(ScrollbackItem &item)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
+    if (this->scrollback->IgnoreState && !this->Refreshing)
+        this->unreadInGrumpyd = true;
     if (!this->ShowJQP)
     {
         switch(item.GetType())
@@ -853,18 +855,30 @@ void ScrollbackFrame::EnableState(bool enable)
         if (this->scrollback->GetState() == ScrollbackState_Normal)
             return;
         this->scrollback->SetState(ScrollbackState_Normal, true);
-        if (this->IsGrumpy())
-        {
-            GrumpydSession *session = dynamic_cast<GrumpydSession*>(this->GetSession());
-            // Resync the information that the window was read
-            QHash<QString, QVariant> parameters;
-            parameters.insert("_original_id", this->scrollback->GetOriginalID());
-            parameters.insert("scrollbackState", static_cast<int>(this->scrollback->GetState()));
-            QHash<QString, QVariant> px;
-            px.insert("scrollback", parameters);
-            session->SendProtocolCommand(GP_CMD_SCROLLBACK_PARTIAL_RESYNC, px);
-        }
+        this->syncReadState();
+    } else if (this->unreadInGrumpyd)
+    {
+        // User is leaving this window, everything what was written there meanwhile was read
+        this->syncReadState();
     }
+}
+
+void ScrollbackFrame::syncReadState()
+{
+    this->unreadInGrumpyd = false;
+    if (!this->IsGrumpy())
+        return;
+    GrumpydSession *session = dynamic_cast<GrumpydSession*>(this->GetSession());
+    // Root window exists only in this client, grumpyd would think that its ID belongs to some other window
+    if (!session || !session->IsConnected() || session->GetSystemWindow() == this->scrollback)
+        return;
+    // Resync the information that the window was read
+    QHash<QString, QVariant> parameters;
+    parameters.insert("_original_id", this->scrollback->GetOriginalID());
+    parameters.insert("scrollbackState", static_cast<int>(ScrollbackState_Normal));
+    QHash<QString, QVariant> px;
+    px.insert("scrollback", parameters);
+    session->SendProtocolCommand(GP_CMD_SCROLLBACK_PARTIAL_RESYNC, px);
 }
 
 void ScrollbackFrame::RequestPart()

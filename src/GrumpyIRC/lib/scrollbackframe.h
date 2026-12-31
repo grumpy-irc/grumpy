@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef SCROLLBACKFRAME_H
 #define SCROLLBACKFRAME_H
@@ -171,6 +171,8 @@ namespace GrumpyIRC
             void writeText(ScrollbackItem &item, int highlighted = 0);
             QString itemsToString(QList<ScrollbackItem> items);
             void logItem(const ScrollbackItem &item);
+            //! Tell grumpyd that this window was read
+            void syncReadState();
             QString cachedLogDirPath;
             //! Overrides global settings for logging - if this is set, then text of window is not logged even if logging is enabled
             bool loggingDisabled = false;
@@ -187,6 +189,8 @@ namespace GrumpyIRC
             libircclient::Network *precachedNetwork;
             STextBox *textEdit;
             bool needsRefresh;
+            //! Something was written to this window while user was looking at it, grumpyd thinks that it's unread
+            bool unreadInGrumpyd = false;
             Scrollback *scrollback;
             QString buffer;
             UserFrame *userFrame;

@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2021
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "aboutwin.h"
 #include "corewrapper.h"
@@ -52,6 +52,8 @@ MainWindow *MainWindow::Main;
 void MainWindow::Exit()
 {
     UiHooks::OnExit();
+    // User was looking at this window until now, so everything in it was read
+    Main->GetCurrentScrollbackFrame()->EnableState(true);
     ScrollbackFrame::ExitThread();
     IRCSession::Exit(CONF->GetQuitMessage());
     GCFG->SetValue("mainwindow_state", QVariant(MainWindow::Main->saveState()));

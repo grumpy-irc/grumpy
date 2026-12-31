@@ -38,6 +38,7 @@ class LibcoreTest : public QObject
         void testCaseSplitMessageParts();
         void testCaseCommandNames();
         void testCaseConfigurationRemove();
+        void testCaseScrollbackState();
 };
 
 // Self-signed certificate for irc.example.org
@@ -367,6 +368,43 @@ void LibcoreTest::testCaseConfigurationRemove()
     QCOMPARE(loaded.Extension_GetValueAsInt("script", "keep"), 4);
     // Options of the other instance are preserved
     QCOMPARE(loaded.GetValueAsInt("another"), 6);
+}
+
+void LibcoreTest::testCaseScrollbackState()
+{
+    using namespace GrumpyIRC;
+    Scrollback scrollback(ScrollbackType_Channel);
+    QSignalSpy modified(&scrollback, SIGNAL(Event_StateModified()));
+    QHash<QString, QVariant> hash;
+
+    // Everyone needs to know about the new state
+    hash.insert("scrollbackState", static_cast<int>(ScrollbackState_UnreadMessages));
+    scrollback.LoadHash(hash);
+    QCOMPARE(scrollback.GetState(), ScrollbackState_UnreadMessages);
+    QCOMPARE(modified.count(), 1);
+    scrollback.LoadHash(hash);
+    scrollback.LoadHash(QHash<QString, QVariant>());
+    QCOMPARE(scrollback.GetState(), ScrollbackState_UnreadMessages);
+    QCOMPARE(modified.count(), 1);
+
+    // Highlight is not lost
+    scrollback.SetState(ScrollbackState_UnreadNotice);
+    scrollback.LoadHash(hash);
+    QCOMPARE(scrollback.GetState(), ScrollbackState_UnreadNotice);
+    QCOMPARE(modified.count(), 2);
+
+    // Window was read by another client
+    hash.insert("scrollbackState", static_cast<int>(ScrollbackState_Normal));
+    scrollback.LoadHash(hash);
+    QCOMPARE(scrollback.GetState(), ScrollbackState_Normal);
+    QCOMPARE(modified.count(), 3);
+
+    // Window which is being displayed is always read
+    scrollback.IgnoreState = true;
+    hash.insert("scrollbackState", static_cast<int>(ScrollbackState_UnreadMessages));
+    scrollback.LoadHash(hash);
+    QCOMPARE(scrollback.GetState(), ScrollbackState_Normal);
+    QCOMPARE(modified.count(), 3);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

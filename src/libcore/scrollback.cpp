@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "scrollback.h"
 #include "exception.h"
@@ -340,8 +340,21 @@ void Scrollback::LoadHash(const QHash<QString, QVariant> &hash)
     UNSERIALIZE_UINT(_lastItemID);
     if (hash.contains("type"))
         this->type = static_cast<ScrollbackType>(hash["type"].toInt());
+    ScrollbackState state = this->scrollbackState;
     if (hash.contains("scrollbackState"))
-        this->scrollbackState = static_cast<ScrollbackState>(hash["scrollbackState"].toInt());
+    {
+        state = static_cast<ScrollbackState>(hash["scrollbackState"].toInt());
+        if (this->IgnoreState)
+        {
+            // User is just looking at this window, so there is nothing unread, but grumpyd doesn't know that
+            state = ScrollbackState_Normal;
+        } else if (state != ScrollbackState_Normal && state < this->scrollbackState)
+        {
+            // Highlights are resolved only by client, so grumpyd can only tell us that there is something more important, or that
+            // the window was read somewhere else
+            state = this->scrollbackState;
+        }
+    }
     UNSERIALIZE_UINT(_original_id);
     if (hash.contains("items"))
     {
@@ -356,6 +369,8 @@ void Scrollback::LoadHash(const QHash<QString, QVariant> &hash)
     // if the scrollback is hidden, we need to emit event so that containers that host this scrollback are aware of this
     if (this->_sbHidden)
         emit this->Event_Hide();
+    if (state != this->scrollbackState)
+        this->SetState(state, true);
 }
 
 void Scrollback::Resync(Scrollback *target)
