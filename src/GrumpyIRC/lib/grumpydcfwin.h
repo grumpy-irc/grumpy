@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef GRUMPYDCFWIN_H
 #define GRUMPYDCFWIN_H
@@ -16,6 +16,7 @@
 #include "grumpy_global.h"
 #include <QDialog>
 #include <QHash>
+#include <QVariant>
 #include <QTimer>
 #include <QDateTime>
 
@@ -43,8 +44,8 @@ namespace GrumpyIRC
             void on_tableUser_customContextMenuRequested(const QPoint &position);
 
         private:
-            template <typename T>
-            void set(QString key, T value);
+            //! Change the option and remember it in list of changes, does nothing if it already has this value
+            void set(const QString &key, const QVariant &value);
             QString getString(QString key, QString missing);
             unsigned int getUInt(QString key, unsigned int default_uint);
             bool getBool(QString key, bool default_bool);
@@ -52,6 +53,8 @@ namespace GrumpyIRC
             void RefreshUserList();
             Ui::GrumpydCfWin *ui;
             QHash<QString, unsigned int> uid;
+            //! Options that need to be sent to grumpyd
+            QHash<QString, QVariant> changed;
             //! Remember if we loaded user window, so that we don't need to load userlist everytime this form is open
             //! we only load it when user switch the tab there and when this variable is false
             bool userLoaded = false;

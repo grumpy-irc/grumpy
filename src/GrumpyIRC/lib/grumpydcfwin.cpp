@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "grumpyeventhandler.h"
 #include "grumpydusercfgwin.h"
@@ -60,19 +60,23 @@ void GrumpyIRC::GrumpydCfWin::on_buttonBox_accepted()
     this->set("session_on_disc_raw", this->ui->plainTextEdit_2->toPlainText());
     this->set("initial_bsize", this->ui->lineEdit_2->text().toUInt());
     this->set("maximum_bsize", this->ui->lineEdit_6->text().toUInt());
-    QHash<QString, QVariant> hash;
-    hash.insert("merge", this->GrumpySession->Preferences);
     //this->set("away_msg", QVariant(this->ui->lineEdit_2->text()));
+    if (this->changed.isEmpty())
+        return;
+    // Send only what was changed, another client may have changed the other options since we loaded them.
+    // Don't use "merge" for this, older grumpyd removes all options that are not part of it.
+    QHash<QString, QVariant> hash;
+    hash.insert("set", this->changed);
     this->GrumpySession->SendProtocolCommand(GP_CMD_OPTIONS, hash);
+    this->changed.clear();
 }
 
-template <typename T>
-void GrumpydCfWin::set(QString key, T value)
+void GrumpydCfWin::set(const QString &key, const QVariant &value)
 {
-    if (this->GrumpySession->Preferences.contains(key))
-        this->GrumpySession->Preferences[key] = value;
-    else
-        this->GrumpySession->Preferences.insert(key, value);
+    if (this->GrumpySession->Preferences.contains(key) && this->GrumpySession->Preferences[key] == value)
+        return;
+    this->GrumpySession->Preferences.insert(key, value);
+    this->changed.insert(key, value);
 }
 
 QString GrumpydCfWin::getString(QString key, QString missing)

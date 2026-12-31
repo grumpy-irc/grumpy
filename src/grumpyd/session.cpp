@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <QHostAddress>
 #include <QHash>
@@ -1440,7 +1440,11 @@ void Session::processOptions(QHash<QString, QVariant> parameters)
         this->loggedUser->GetConfiguration()->Save();
     } else if (parameters.contains("merge"))
     {
-        this->loggedUser->GetConfiguration()->SetHash(parameters["merge"].toHash());
+        // Options that client didn't send must be preserved, it doesn't need to know about all of them
+        QHash<QString, QVariant> ox = parameters["merge"].toHash();
+        foreach (QString key, ox.keys())
+            this->loggedUser->GetConfiguration()->SetValue(key, ox[key]);
+
         this->loggedUser->GetConfiguration()->Save();
     } else
     {

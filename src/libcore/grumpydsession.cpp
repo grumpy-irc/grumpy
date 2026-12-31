@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "../libirc/libircclient/generic.h"
 #include "../libirc/libircclient/network.h"
@@ -983,44 +983,28 @@ void GrumpydSession::processPreferences(const QHash<QString, QVariant> &hash)
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
     this->Preferences = Generic::MergeHash(this->Preferences, hash["options"].toHash());
     // Automatically fix some missing default preferences
-    bool is_missing = false;
-    if (!this->Preferences.contains("offline_ms_bool"))
+    QHash<QString, QVariant> defaults;
+    defaults.insert("offline_ms_bool", true);
+    defaults.insert("offline_ms_text", "I am currently away, your message was logged and I will read it when I return");
+    defaults.insert("user", Core::GrumpyCore->GetConfiguration()->GetValueAsString("name", "Grumpy Chat"));
+    defaults.insert("maximum_bsize", 2000);
+    defaults.insert("nick", Core::GrumpyCore->GetConfiguration()->GetValueAsString("nick", "GrumpydUser"));
+    defaults.insert("quit_message", "GrumpyChat - bouncer shutting down for maintenance. https://github.com/grumpy-irc/grumpy");
+    QHash<QString, QVariant> missing;
+    foreach (QString key, defaults.keys())
     {
-        is_missing = true;
-        this->Preferences.insert("offline_ms_bool", true);
+        if (!this->Preferences.contains(key))
+            missing.insert(key, defaults[key]);
     }
-    if (!this->Preferences.contains("offline_ms_text"))
-    {
-        is_missing = true;
-        this->Preferences.insert("offline_ms_text", "I am currently away, your message was logged and I will read it when I return");
-    }
-    if (!this->Preferences.contains("user"))
-    {
-        is_missing = true;
-        this->Preferences.insert("user", Core::GrumpyCore->GetConfiguration()->GetValueAsString("name", "Grumpy Chat"));
-    }
-    if (!this->Preferences.contains("maximum_bsize"))
-    {
-        is_missing = true;
-        this->Preferences.insert("maximum_bsize", 2000);
-    }
-    if (!this->Preferences.contains("nick"))
-    {
-        is_missing = true;
-        this->Preferences.insert("nick", Core::GrumpyCore->GetConfiguration()->GetValueAsString("nick", "GrumpydUser"));
-    }
-    if (!this->Preferences.contains("quit_message"))
-    {
-        is_missing = true;
-        this->Preferences.insert("quit_message", "GrumpyChat - bouncer shutting down for maintenance. https://github.com/grumpy-irc/grumpy");
-    }
-    if (is_missing)
-    {
-        this->systemWindow->InsertText("No default user preferences found for this user, fixing up");
-        QHash<QString, QVariant> values;
-        values.insert("merge", this->Preferences);
-        this->SendProtocolCommand(GP_CMD_OPTIONS, values);
-    }
+    if (missing.isEmpty())
+        return;
+
+    this->systemWindow->InsertText("No default user preferences found for this user, fixing up");
+    this->Preferences = Generic::MergeHash(this->Preferences, missing);
+    // Send only the missing ones, so that changes made by other clients meanwhile are not reverted
+    QHash<QString, QVariant> values;
+    values.insert("set", missing);
+    this->SendProtocolCommand(GP_CMD_OPTIONS, values);
 }
 
 void GrumpydSession::processChannelModeSync(const QHash<QString, QVariant> &hash)
