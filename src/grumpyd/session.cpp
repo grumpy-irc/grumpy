@@ -1504,6 +1504,9 @@ void Session::processPBResync(QHash<QString, QVariant> parameters)
 
     // Now we need to notify all clients about this change as well
     this->SendToOtherSessions(GP_CMD_RESYNC_SCROLLBACK_PB, parameters);
+
+    // Store this in DB, if this fails, only the client who changed it receives an error
+    Grumpyd::GetBackend()->UpdateScrollback(this->loggedUser, scrollback);
 }
 
 void Session::processHideSB(QHash<QString, QVariant> parameters)

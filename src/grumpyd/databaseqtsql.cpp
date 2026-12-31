@@ -533,7 +533,7 @@ void DatabaseQtSQL::ClearScrollback(unsigned int id, unsigned int user_id)
 void DatabaseQtSQL::LoadWindows()
 {
     scrollback_id_t max_id = 0;
-    QSqlQuery windows = this->db.exec("SELECT original_id, user_id, target, type, virtual_state, last_item, parent, id, is_hidden FROM scrollbacks ORDER BY original_id;");
+    QSqlQuery windows = this->db.exec("SELECT original_id, user_id, target, type, virtual_state, last_item, parent, id, is_hidden, property FROM scrollbacks ORDER BY original_id;");
     //windows.setForwardOnly(true);
 
     if (!windows.isActive())
@@ -578,6 +578,9 @@ void DatabaseQtSQL::LoadWindows()
         sx->SetOriginalID(scrollback_id);
         sx->SetLastItemID(windows.value(5).toInt());
         sx->SetOwner(user, true);
+        // Properties are missing for windows that were stored by older version
+        if (!windows.value(9).isNull())
+            sx->PropertyBag = FromArray(windows.value(9).toByteArray());
         if (!sx->PropertyBag.contains("initialized"))
             sx->PropertyBag.insert("initialized", QVariant(true));
         if (scrollbacks.contains(scrollback_id))
@@ -592,9 +595,9 @@ void DatabaseQtSQL::StoreScrollback(User *owner, Scrollback *sx)
     QSqlQuery q(this->db);
     Scrollback *parent = sx->GetParentScrollback();
     if (parent)
-        q.prepare("INSERT INTO scrollbacks (original_id, user_id, target, type, virtual_state, last_item, parent, is_hidden) VALUES (:1,:2,:3,:4,:5,:6,:8,:7);");
+        q.prepare("INSERT INTO scrollbacks (original_id, user_id, target, type, virtual_state, last_item, parent, is_hidden, property) VALUES (:1,:2,:3,:4,:5,:6,:8,:7,:9);");
     else
-        q.prepare("INSERT INTO scrollbacks (original_id, user_id, target, type, virtual_state, last_item, is_hidden) VALUES (:1,:2,:3,:4,:5,:6,:7);");
+        q.prepare("INSERT INTO scrollbacks (original_id, user_id, target, type, virtual_state, last_item, is_hidden, property) VALUES (:1,:2,:3,:4,:5,:6,:7,:9);");
     q.bindValue(":1", sx->GetOriginalID());
     q.bindValue(":2", owner->GetID());
     q.bindValue(":3", RemoveNull(sx->GetTarget()));
@@ -604,6 +607,7 @@ void DatabaseQtSQL::StoreScrollback(User *owner, Scrollback *sx)
     q.bindValue(":7", sx->IsHidden());
     if (parent)
         q.bindValue(":8", parent->GetOriginalID());
+    q.bindValue(":9", ToArray(sx->PropertyBag));
     if (!q.exec())
     {
         throw new Exception("Unable to insert scrollback to db: " + q.lastError().text(), BOOST_CURRENT_FUNCTION);
@@ -613,13 +617,14 @@ void DatabaseQtSQL::StoreScrollback(User *owner, Scrollback *sx)
 void DatabaseQtSQL::UpdateScrollback(User *owner, Scrollback *sx)
 {
     QSqlQuery update_sb(this->db);
-    if (!update_sb.prepare("UPDATE scrollbacks SET last_item = :last_item, is_hidden = :is_hidden, virtual_state = :virtual_state "\
+    if (!update_sb.prepare("UPDATE scrollbacks SET last_item = :last_item, is_hidden = :is_hidden, virtual_state = :virtual_state, property = :property "\
                       "WHERE user_id = :user_id AND original_id = :original_id;"))
         throw new Exception("Unable to prepare update for scrollback: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
     update_sb.bindValue(":last_item", sx->GetLastID());
     update_sb.bindValue(":user_id", owner->GetID());
     update_sb.bindValue(":original_id", sx->GetOriginalID());
     update_sb.bindValue(":is_hidden", sx->IsHidden());
+    update_sb.bindValue(":property", ToArray(sx->PropertyBag));
     update_sb.bindValue(":virtual_state", static_cast<int>(sx->GetState()));
     if (!update_sb.exec())
         throw new Exception("Unable to update scrollback: " + update_sb.lastError().text(), BOOST_CURRENT_FUNCTION);
