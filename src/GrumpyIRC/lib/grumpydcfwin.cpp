@@ -189,6 +189,15 @@ void GrumpyIRC::GrumpydCfWin::on_tableUser_customContextMenuRequested(const QPoi
     QAction *menuRemove = new QAction(QObject::tr("Remove"), &Menu);
     Menu.addAction(menuRemove);
 
+    // Remember the user now, the list can be refreshed while the menu is open. There may be no user selected, or the list can be empty.
+    QTableWidgetItem *user_item = this->ui->tableUser->item(this->ui->tableUser->currentRow(), 0);
+    const bool has_user = user_item && this->uid.contains(user_item->text());
+    const QString user_name = has_user ? user_item->text() : QString();
+    const user_id_t user_id = this->uid.value(user_name);
+    menuLock->setEnabled(has_user);
+    menuUnlock->setEnabled(has_user);
+    menuRemove->setEnabled(has_user);
+
     QAction* selectedItem = Menu.exec(p);
     if (!selectedItem)
         return;
@@ -199,9 +208,6 @@ void GrumpyIRC::GrumpydCfWin::on_tableUser_customContextMenuRequested(const QPoi
         new_user->show();
     } else if (selectedItem == menuRemove)
     {
-        int selected_row = this->ui->tableUser->currentRow();
-        QString user_name = this->ui->tableUser->item(selected_row, 0)->text();
-        user_id_t user_id = this->uid[user_name];
         MessageBoxResponse response = MessageBox::Question("grumpyd-delete-user", "Remove user", "Do you really want to delete user " + user_name + "?", this);
         if (response != MessageBoxResponse_Yes)
             return;
@@ -211,9 +217,6 @@ void GrumpyIRC::GrumpydCfWin::on_tableUser_customContextMenuRequested(const QPoi
         this->GrumpySession->SendProtocolCommand(GP_CMD_SYS_LIST_USER);
     } else if (selectedItem == menuLock)
     {
-        int selected_row = this->ui->tableUser->currentRow();
-        QString user_name = this->ui->tableUser->item(selected_row, 0)->text();
-        user_id_t user_id = this->uid[user_name];
         MessageBoxResponse response = MessageBox::Question("grumpyd-lock-user", "Lock user", "Do you really want to lock user " + user_name + "? This will also disconnect them from all their grumpy sessions. "\
                                                            "IRC sessions will remain active, but user will not be able to control them.", this);
         if (response != MessageBoxResponse_Yes)
@@ -224,9 +227,6 @@ void GrumpyIRC::GrumpydCfWin::on_tableUser_customContextMenuRequested(const QPoi
         this->GrumpySession->SendProtocolCommand(GP_CMD_SYS_LIST_USER);
     } else if (selectedItem == menuUnlock)
     {
-        int selected_row = this->ui->tableUser->currentRow();
-        QString user_name = this->ui->tableUser->item(selected_row, 0)->text();
-        user_id_t user_id = this->uid[user_name];
         QHash<QString, QVariant> user;
         user.insert("id", user_id);
         this->GrumpySession->SendProtocolCommand(GP_CMD_SYS_UNLOCK_USER, user);
