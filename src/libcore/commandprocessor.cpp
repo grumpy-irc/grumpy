@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "commandprocessor.h"
 #include "core.h"
@@ -20,6 +20,9 @@
 #include "../libirc/libircclient/network.h"
 #include "../libirc/libircclient/user.h"
 #include "eventhandler.h"
+#include <QTextBoundaryFinder>
+
+#define MAX_HOSTNAME_LENGTH 63
 
 using namespace GrumpyIRC;
 
@@ -90,51 +93,72 @@ int CommandProcessor::ProcessText(QString text, Scrollback *scrollback, bool com
     return 0;
 }
 
-static QList<QString> Split(int size, int minimal_size, QString text)
+//! Size of text in bytes when it's sent to this network, limits of IRC protocol are in bytes, not in characters
+static int byteSize(const QString &text, const libircclient::Network *network)
+{
+    // Every network uses UTF-8 unless it was configured to use something else
+    return static_cast<int>(network ? network->EncodeText(text).size() : text.toUtf8().size());
+}
+
+//! Returns how many characters from the beginning of text fit into this number of bytes
+static int fittingLength(const QString &text, int bytes, const libircclient::Network *network)
+{
+    // Don't split anything that is displayed as 1 character, for example letter with combining accent or a composed emoji
+    int length = 0;
+    int used = 0;
+    // Every character has at least 1 byte, so there is no need to look any further
+    const QString beginning = text.left(bytes + 1);
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, beginning);
+    int next;
+    while ((next = static_cast<int>(finder.toNextBoundary())) > 0)
+    {
+        used += byteSize(beginning.mid(length, next - length), network);
+        if (used > bytes)
+            break;
+        length = next;
+    }
+    if (length > 0)
+        return length;
+
+    // Even the first character is too long, so there is no other option, but never split a surrogate pair
+    used = 0;
+    while (length < text.size())
+    {
+        int size = (text.at(length).isHighSurrogate() && length + 1 < text.size() && text.at(length + 1).isLowSurrogate()) ? 2 : 1;
+        used += byteSize(text.mid(length, size), network);
+        if (used > bytes && length > 0)
+            break;
+        length += size;
+    }
+    return length;
+}
+
+//! Returns position where the text should be split, so that first part is not longer than this number of bytes
+static int splitPosition(const QString &text, int bytes, const libircclient::Network *network)
+{
+    int length = fittingLength(text, bytes, network);
+    // Prefer to split it between words, this space is not going to be part of any message, so it doesn't need to fit
+    int space = static_cast<int>(text.lastIndexOf(' ', length));
+    return space > 0 ? space : length;
+}
+
+QList<QString> CommandProcessor::SplitMessage(QString text, int size, int minimal_size, const libircclient::Network *network)
 {
     QList<QString> messages;
     // Minimal size must be at least 2 times smaller than size
     if (size < minimal_size * 2)
         size = minimal_size * 2;
-    while (text.size() > size)
+    while (byteSize(text, network) > size)
     {
-        // We need to find a part of text which is divided by space
-#ifdef QT_VERSION
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        if (!text.mid(0, size).contains(" "))
-#else
-        if (!text.midRef(0, size).contains(" "))
-#endif
-#endif
-        {
-            QString trimmed_part = text.mid(size);
-            if (trimmed_part.size() < minimal_size)
-            {
-                // The remaining part of text is too short, we don't want to send message this short because it looks weird
-                // let's make it bigger by shortening the previous part and making this one longer
-                int proper_size = size - minimal_size;
-                trimmed_part = text.mid(proper_size);
-                messages.append(text.mid(0, proper_size));
-            } else
-            {
-                messages.append(text.mid(0, size));
-            }
-            text = trimmed_part;
-        } else
-        {
-            QString shortened_text = text.mid(0, size);
-            shortened_text = shortened_text.mid(0, shortened_text.lastIndexOf(" "));
-            QString remaining_text = text.mid(shortened_text.length() + 1);
-            if (remaining_text.size() < minimal_size)
-            {
-                // Too short, make big
-                shortened_text = text.mid(0, size - minimal_size);
-                shortened_text = shortened_text.mid(0, shortened_text.lastIndexOf(" "));
-                remaining_text = text.mid(shortened_text.length() + 1);
-            }
-            text = remaining_text;
-            messages.append(shortened_text);
-        }
+        int position = splitPosition(text, size, network);
+        // The remaining part of text could be too short, we don't want to send message this short because it looks weird
+        // let's make it bigger by shortening this one
+        if (byteSize(text.mid(position), network) < minimal_size)
+            position = splitPosition(text, size - minimal_size, network);
+        messages.append(text.mid(0, position));
+        if (position < text.size() && text.at(position) == ' ')
+            position++;
+        text = text.mid(position);
     }
     if (!text.isEmpty())
         messages.append(text);
@@ -254,6 +278,7 @@ int CommandProcessor::ProcessItem(QString command, Scrollback *scrollback)
         // If the message is too long we split it
         int long_size = this->LongSize;
         int minm_size = this->MinimalSize;
+        const libircclient::Network *network = scrollback->GetSession()->GetNetwork(scrollback);
         if (this->SplitLong && this->AutoReduceMsgSize)
         {
             // THIS IS NOT SENDING ANYTHING ANYWHERE - IT JUST TRIES TO PREDICT THE RESULTING LENGTH OF MESSAGE AS RELAYED
@@ -268,7 +293,13 @@ int CommandProcessor::ProcessItem(QString command, Scrollback *scrollback)
             {
                 // Let's not really contcatenate this for perfomance reason and to prevent people bitching when reviewing the code :)
                 // QString server_str      = ":" + self->ToString()          + " PRIVMSG " + scrollback->GetTarget() + " :";
-                int server_side_str_length = 1   + self->ToString().length() + 9           + scrollback->GetTarget().length() + 3; // (2 for " :" + 1 for \0)
+                int server_side_str_length = 1 + byteSize(self->ToString(), network) + 9 + byteSize(scrollback->GetTarget(), network) + 4; // (2 for " :" + 2 for \r\n)
+                // We may not know our own hostname yet, so count with the longest one that is possible
+                if (self->GetHost().isEmpty())
+                    server_side_str_length += MAX_HOSTNAME_LENGTH;
+                // Server adds this if it can't verify the ident, but we don't get to know about it
+                if (!self->GetIdent().startsWith("~"))
+                    server_side_str_length++;
                 long_size -= server_side_str_length;
             }
         }
@@ -277,9 +308,9 @@ int CommandProcessor::ProcessItem(QString command, Scrollback *scrollback)
             long_size = 20;
         if ((minm_size * 2) > long_size)
             minm_size = long_size / 2;
-        if (this->SplitLong && command.size() > long_size)
+        if (this->SplitLong)
         {
-            QList<QString> messages = Split(long_size, minm_size, command);
+            QList<QString> messages = SplitMessage(command, long_size, minm_size, network);
             foreach (QString text, messages)
                 scrollback->GetSession()->SendMessage(scrollback, text);
             return 0;

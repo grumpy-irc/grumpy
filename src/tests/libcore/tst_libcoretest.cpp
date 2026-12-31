@@ -33,6 +33,9 @@ class LibcoreTest : public QObject
         void testCaseCertificateTrust();
         void testCaseScriptLoadFailure_data();
         void testCaseScriptLoadFailure();
+        void testCaseSplitMessage_data();
+        void testCaseSplitMessage();
+        void testCaseSplitMessageParts();
 };
 
 // Self-signed certificate for irc.example.org
@@ -210,6 +213,69 @@ void LibcoreTest::testCaseScriptLoadFailure()
     QVERIFY(core.GetExtensions().isEmpty());
     QVERIFY(!core.GetCommandProcessor()->Exists("ut_command"));
     QCOMPARE(Scrollback::ScrollbackList.size(), windows);
+}
+
+void LibcoreTest::testCaseSplitMessage_data()
+{
+    QTest::addColumn<QString>("text");
+    const QString emoji = QString::fromUtf8("\xF0\x9F\x98\x80");
+    // Woman + joiner + computer, this is displayed as 1 character
+    const QString composed = QString::fromUtf8("\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x92\xBB");
+    QTest::newRow("one long word") << QString(1000, 'x');
+    QTest::newRow("words") << QString("lorem ipsum dolor ").repeated(60).trimmed();
+    QTest::newRow("czech words") << QString::fromUtf8("p\xC5\x99\xC3\xADli\xC5\xA1 \xC5\xBElu\xC5\xA5ou\xC4\x8Dk\xC3\xBD k\xC5\xAF\xC5\x88 ").repeated(60).trimmed();
+    QTest::newRow("cyrillic without spaces") << QString::fromUtf8("\xD0\x96").repeated(500);
+    QTest::newRow("emoji") << emoji.repeated(300);
+    QTest::newRow("composed emoji") << composed.repeated(100);
+    QTest::newRow("combining accents") << QString::fromUtf8("e\xCC\x81").repeated(400);
+    QTest::newRow("too many accents") << "e" + QString::fromUtf8("\xCC\x81").repeated(400);
+    QTest::newRow("short word and long word") << "a " + QString(400, 'x');
+    QTest::newRow("long word and short word") << QString(400, 'x') + " a";
+}
+
+void LibcoreTest::testCaseSplitMessage()
+{
+    QFETCH(QString, text);
+    // Different sizes, so that the text is split on every possible position
+    for (int size = 40; size < 140; size++)
+    {
+        const QList<QString> messages = GrumpyIRC::CommandProcessor::SplitMessage(text, size, 20);
+        int position = 0;
+        QVERIFY(messages.size() > 1);
+        foreach (const QString &message, messages)
+        {
+            QVERIFY(!message.isEmpty());
+            QVERIFY(message.toUtf8().size() <= size);
+            // Characters are not damaged
+            QCOMPARE(QString::fromUtf8(message.toUtf8()), message);
+            // Nothing is missing, except of the space between messages
+            if (position > 0 && text.mid(position, message.size()) != message)
+                QCOMPARE(text.at(position++), QChar(' '));
+            QCOMPARE(text.mid(position, message.size()), message);
+            position += static_cast<int>(message.size());
+        }
+        QCOMPARE(position, static_cast<int>(text.size()));
+    }
+}
+
+void LibcoreTest::testCaseSplitMessageParts()
+{
+    using GrumpyIRC::CommandProcessor;
+    typedef QList<QString> Parts;
+    QCOMPARE(CommandProcessor::SplitMessage("", 40, 10), Parts());
+    QCOMPARE(CommandProcessor::SplitMessage("hello world", 40, 10), Parts() << "hello world");
+    QCOMPARE(CommandProcessor::SplitMessage(QString(40, 'x'), 40, 10), Parts() << QString(40, 'x'));
+    // Words are not split
+    QCOMPARE(CommandProcessor::SplitMessage(QString(30, 'a') + " " + QString(20, 'b'), 40, 10), Parts() << QString(30, 'a') << QString(20, 'b'));
+    // Space right after the limit
+    QCOMPARE(CommandProcessor::SplitMessage(QString(40, 'a') + " " + QString(20, 'b'), 40, 10), Parts() << QString(40, 'a') << QString(20, 'b'));
+    // Only 1 space is removed
+    QCOMPARE(CommandProcessor::SplitMessage(QString(30, 'a') + "  " + QString(20, 'b'), 40, 10), Parts() << QString(30, 'a') + " " << QString(20, 'b'));
+    // Last message would be too short and there is no other space, this used to lose 1 character
+    QCOMPARE(CommandProcessor::SplitMessage(QString(38, 'a') + " bcd", 40, 10), Parts() << QString(30, 'a') << QString(8, 'a') + " bcd");
+    // Composed character is moved to next message as a whole
+    const QString composed = QString::fromUtf8("\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x92\xBB");
+    QCOMPARE(CommandProcessor::SplitMessage(QString(35, 'a') + composed + QString(20, 'b'), 40, 10), Parts() << QString(35, 'a') << composed + QString(20, 'b'));
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

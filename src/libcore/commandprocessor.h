@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef COMMANDPROCESSOR_H
 #define COMMANDPROCESSOR_H
@@ -21,6 +21,11 @@
 #define COMMANDPROCESSOR_ENOTCONNECTED    2
 #define COMMANDPROCESSOR_EEMPTY           3
 #define COMMANDPROCESSOR_ETOOMANYREDS     20
+
+namespace libircclient
+{
+    class Network;
+}
 
 namespace GrumpyIRC
 {
@@ -59,6 +64,13 @@ namespace GrumpyIRC
     class LIBCORESHARED_EXPORT CommandProcessor
     {
         public:
+            /*!
+             * \brief SplitMessage Split a text to multiple messages, preferably between words
+             * \param size Maximal size of 1 message in bytes
+             * \param minimal_size Last message will not be shorter than this if possible (in bytes)
+             * \param network Used to figure out how many bytes the characters have, UTF-8 is used if there is none
+             */
+            static QList<QString> SplitMessage(QString text, int size, int minimal_size, const libircclient::Network *network = nullptr);
             CommandProcessor();
             ~CommandProcessor();
             //! Registers a new command to command processor, it is required by whoever registers the command to verify that command with same name isn't already registered
@@ -77,9 +89,9 @@ namespace GrumpyIRC
             //! Whether long text message should be split
             bool SplitLong;
             bool AutoReduceMsgSize = true;
-            //! How many characters is a long message
+            //! How many bytes is a long message
             int LongSize;
-            //! Minimal size of message to send when splitting a long message, this is needed to prevent delivery of short messages
+            //! Minimal size (in bytes) of message to send when splitting a long message, this is needed to prevent delivery of short messages
             //! that would contain just one short word
             int MinimalSize;
             //! Prefix symbol for commands
