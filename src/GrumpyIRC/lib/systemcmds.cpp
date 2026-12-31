@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2020
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "systemcmds.h"
 #include "mainwindow.h"
@@ -91,6 +91,11 @@ int SystemCmds::Notice(SystemCommand *command, CommandArgs command_args)
         return 1;
     }
     Scrollback *sx = MainWindow::Main->GetScrollbackManager()->GetCurrentScrollback()->GetScrollback();
+    if (!sx->GetSession())
+    {
+        GRUMPY_ERROR(QObject::tr("You can only use this command in windows that are attached to some network"));
+        return 2;
+    }
     if (sx->GetType() == ScrollbackType_System)
     {
         if (command_args.Parameters.count() < 2)
@@ -100,7 +105,6 @@ int SystemCmds::Notice(SystemCommand *command, CommandArgs command_args)
         }
         QString target = command_args.Parameters[0];
         QString text = command_args.ParameterLine.mid(target.size() + 1);
-        Scrollback *sx = MainWindow::Main->GetCurrentScrollbackFrame()->GetScrollback();
         sx->GetSession()->SendNotice(sx, target, text);
     }
     else
@@ -122,6 +126,11 @@ int SystemCmds::SendMessage(SystemCommand *command, CommandArgs command_args)
     QString target = command_args.Parameters[0];
     QString text = command_args.ParameterLine.mid(target.size() + 1);
     Scrollback *sx = MainWindow::Main->GetCurrentScrollbackFrame()->GetScrollback();
+    if (!sx->GetSession())
+    {
+        GRUMPY_ERROR(QObject::tr("You can only use this command in windows that are attached to some network"));
+        return 2;
+    }
     sx->GetSession()->SendMessage(sx, target, text);
     return 0;
 }
