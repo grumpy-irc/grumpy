@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2019
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "scriptextension.h"
 #include "networkjs.h"
@@ -85,7 +85,7 @@ QHash<QString, QString> NetworkJS::GetFunctions()
     fh.insert("request_network_disconnect", "(scrollback_id): disconnects network that belongs to this scrollback");
     fh.insert("get_scrollback_list", "(scrollback_id): returns an array of scrollback IDs that belong to IRC network associated with this scrollback.");
     fh.insert("get_channel_scrollback_list", "(scrollback_id): returns an array of channel scrollback IDs that belong to IRC network associated with this scrollback.");
-    fh.insert("get_user_scrollback_list", "(scrollback_id): returns an array of scrollback IDs that belong to IRC network associated with this scrollback.");
+    fh.insert("get_query_scrollback_list", "(scrollback_id): returns an array of private message scrollback IDs that belong to IRC network associated with this scrollback.");
     return fh;
 }
 

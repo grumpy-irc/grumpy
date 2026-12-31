@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2019
+// Copyright (c) Petr Bena 2018 - 2026
 
 #ifndef GRUMPYJS_H
 #define GRUMPYJS_H
@@ -46,7 +46,7 @@ namespace GrumpyIRC
             Q_INVOKABLE QString get_context();
             Q_INVOKABLE int get_context_id();
             Q_INVOKABLE bool set_cfg(const QString& key, const QJSValue& value);
-            Q_INVOKABLE QVariant get_cfg(const QString& key);
+            Q_INVOKABLE QJSValue get_cfg(const QString& key, const QJSValue& default_value = QJSValue());
             Q_INVOKABLE QJSValue get_version();
             // Misc
             Q_INVOKABLE QString dump_obj(const QJSValue& object, unsigned int indent = 0);

@@ -46,6 +46,7 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCaseScriptApi();
         void testCasePaths();
         void testCaseStripSpecial_data();
         void testCaseStripSpecial();
@@ -557,6 +558,36 @@ void LibcoreTest::testCasePaths()
     QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.home.script/x.js")), home.path() + "/scripts/x.js");
     QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.home.extension/x.js")), home.path() + "/extensions/x.js");
     QCOMPARE(QDir::cleanPath(GrumpyScript::ReplaceStdVars("$grumpy.paths.script")), QCoreApplication::applicationDirPath() + "/scripts");
+}
+
+void LibcoreTest::testCaseScriptApi()
+{
+    using namespace GrumpyIRC;
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    Core core;
+    core.InitCfg(home.path());
+    QString error;
+    ScriptExtension *script = new ScriptExtension();
+    QVERIFY2(script->LoadSrc("ut.js", testScript("ut_script", "return true;"), &error), qPrintable(error));
+    QJSEngine *engine = script->GetEngine();
+    auto js = [engine](const QString &code) { return engine->evaluate(code).toString(); };
+
+    QCOMPARE(js("grumpy.get_version().String"), Configuration::GetVersion());
+    QCOMPARE(js("var v = grumpy.get_version(); [v.Major, v.Minor, v.Revision].join('.')"), Configuration::GetVersion());
+
+    QCOMPARE(js("typeof grumpy.get_cfg('missing')"), QString("undefined"));
+    QCOMPARE(js("grumpy.get_cfg('missing', 20) + 1"), QString("21"));
+    QCOMPARE(js("grumpy.get_cfg('missing', [1, 2]).length"), QString("2"));
+    QCOMPARE(js("grumpy.set_cfg('number', 5); grumpy.get_cfg('number', 20) + 1"), QString("6"));
+    QCOMPARE(js("grumpy.set_cfg('empty', ''); '<' + grumpy.get_cfg('empty', 'default') + '>'"), QString("<>"));
+    QCOMPARE(js("grumpy.set_cfg('no', false); grumpy.get_cfg('no', true)"), QString("false"));
+    QCOMPARE(js("grumpy.set_cfg('list', ['a', 'b']); grumpy.get_cfg('list', []).join('-')"), QString("a-b"));
+
+    // Every function that is described in help must exist
+    foreach (const QString &function, script->GetFunctions())
+        QVERIFY2(js("typeof " + function) == "function", qPrintable(function));
+    delete script;
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

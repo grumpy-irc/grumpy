@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2018 - 2019
+// Copyright (c) Petr Bena 2018 - 2026
 
 #include "grumpyjs.h"
 #include "scriptextension.h"
@@ -169,9 +169,12 @@ bool GrumpyJS::set_cfg(const QString& key, const QJSValue& value)
     return true;
 }
 
-QVariant GrumpyJS::get_cfg(const QString& key)
+QJSValue GrumpyJS::get_cfg(const QString& key, const QJSValue& default_value)
 {
-    return Core::GrumpyCore->GetConfiguration()->Extension_GetValue(this->script->GetName(), key);
+    Configuration *configuration = Core::GrumpyCore->GetConfiguration();
+    if (!configuration->Extension_Contains(this->script->GetName(), key))
+        return default_value;
+    return this->script->GetEngine()->toScriptValue(configuration->Extension_GetValue(this->script->GetName(), key));
 }
 
 QJSValue GrumpyJS::get_version()
@@ -183,7 +186,7 @@ QJSValue GrumpyJS::get_version()
     Configuration::GetVersion(&major, &minor, &revision);
 
     // Marshalling
-    QJSValue version;
+    QJSValue version = this->script->GetEngine()->newObject();
     version.setProperty("Major", major);
     version.setProperty("Minor", minor);
     version.setProperty("Revision", revision);

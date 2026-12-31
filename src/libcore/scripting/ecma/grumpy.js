@@ -39,7 +39,7 @@ function alert(text)
 {
     if (grumpy.get_context() === "GrumpyChat")
     {
-        return grumpy.ui.message_box("ecma-generic-alert", "Alert", text);
+        return grumpy_ui.message_box("ecma-generic-alert", "Alert", text);
     } else
     {
         return grumpy.error_log(text);
