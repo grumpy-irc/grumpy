@@ -7,8 +7,12 @@
 #include "../../libcore/exception.h"
 #include "../../libcore/configuration.h"
 #include "../../libcore/commandprocessor.h"
+#include "../../libcore/core.h"
 #include "../../libcore/generic.h"
 #include "../../libcore/resources.h"
+#include "../../libcore/scrollback.h"
+#include "../../libcore/scripting/scriptextension.h"
+#include <QTemporaryDir>
 
 class LibcoreTest : public QObject
 {
@@ -27,6 +31,8 @@ class LibcoreTest : public QObject
         void testCaseEmbeddedScriptSyntaxCheck();
         void testCaseCertificateFingerprint();
         void testCaseCertificateTrust();
+        void testCaseScriptLoadFailure_data();
+        void testCaseScriptLoadFailure();
 };
 
 // Self-signed certificate for irc.example.org
@@ -122,6 +128,88 @@ void LibcoreTest::testCaseCertificateTrust()
     // Checks can be disabled completely
     configuration.SetValue(GRUMPY_CFG_SSL_IGNORE_ERRORS, true);
     QVERIFY(CertificateTrust::IsTrusted(&configuration, "irc.example.net", 6697, certificate));
+}
+
+//! Script which creates everything that needs to be cleaned up when it's deleted
+static QString testScript(const QString &name, const QString &init_result, const QString &is_working = "true")
+{
+    return "function ext_init()\n"
+           "{\n"
+           "    grumpy.register_cmd('ut_command', 'ut_function');\n"
+           "    grumpy.register_hook('shutdown', 'ut_function');\n"
+           "    grumpy.create_timer(1, 'ut_function');\n"
+           "    grumpy_scrollback.create(0, 'ut_window');\n"
+           "    " + init_result + "\n"
+           "}\n"
+           "function ut_function() { }\n"
+           "function ext_is_working() { return " + is_working + "; }\n"
+           "function ext_get_info() { return { name: '" + name + "', author: 'ut', description: 'ut', version: '1' }; }\n";
+}
+
+void LibcoreTest::testCaseScriptLoadFailure_data()
+{
+    QTest::addColumn<QString>("source");
+    QTest::newRow("syntax error") << "function ( {";
+    QTest::newRow("empty") << "";
+    QTest::newRow("not working") << testScript("ut_script", "return true;", "false");
+    QTest::newRow("no name") << testScript("", "return true;");
+    QTest::newRow("ext_init returns false") << testScript("ut_script", "return false;");
+    QTest::newRow("ext_init returns nothing") << testScript("ut_script", "");
+    QTest::newRow("ext_init throws exception") << testScript("ut_script", "missing_function(); return true;");
+}
+
+void LibcoreTest::testCaseScriptLoadFailure()
+{
+    using namespace GrumpyIRC;
+    QFETCH(QString, source);
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    Core core;
+    core.InitCfg(home.path());
+    const auto windows = Scrollback::ScrollbackList.size();
+
+    QString error;
+    ScriptExtension *script = new ScriptExtension();
+    QVERIFY(!script->LoadSrc("ut.js", source, &error));
+    QVERIFY(!error.isEmpty());
+    // Script is already removed from the lists here, it doesn't depend on the caller
+    QVERIFY(ScriptExtension::GetExtensions().isEmpty());
+    delete script;
+
+    // Nothing what belonged to it can be left
+    QVERIFY(ScriptExtension::GetExtensions().isEmpty());
+    QVERIFY(!ScriptExtension::GetExtensionByName("ut_script"));
+    QVERIFY(!ScriptExtension::GetExtensionByPath("ut.js"));
+    QVERIFY(core.GetExtensions().isEmpty());
+    QVERIFY(!core.GetCommandProcessor()->Exists("ut_command"));
+    QCOMPARE(Scrollback::ScrollbackList.size(), windows);
+    QTest::qWait(10);
+
+    // Corrected version of the script can be loaded
+    script = new ScriptExtension();
+    QVERIFY2(script->LoadSrc("ut.js", testScript("ut_script", "return true;"), &error), qPrintable(error));
+    QCOMPARE(ScriptExtension::GetExtensionByName("ut_script"), script);
+    QVERIFY(core.GetExtensions().contains(script));
+    QVERIFY(core.GetCommandProcessor()->Exists("ut_command"));
+    QCOMPARE(Scrollback::ScrollbackList.size(), windows + 1);
+
+    // Another script with same name or path is refused and it doesn't affect the first one
+    ScriptExtension *another = new ScriptExtension();
+    QVERIFY(!another->LoadSrc("another.js", testScript("ut_script", "return true;"), &error));
+    delete another;
+    another = new ScriptExtension();
+    QVERIFY(!another->LoadSrc("ut.js", testScript("another", "return true;"), &error));
+    delete another;
+    QVERIFY(ScriptExtension::GetExtensions().size() == 1);
+    QCOMPARE(ScriptExtension::GetExtensionByPath("ut.js"), script);
+    QTest::qWait(10);
+
+    script->Unload();
+    delete script;
+    QVERIFY(ScriptExtension::GetExtensions().isEmpty());
+    QVERIFY(core.GetExtensions().isEmpty());
+    QVERIFY(!core.GetCommandProcessor()->Exists("ut_command"));
+    QCOMPARE(Scrollback::ScrollbackList.size(), windows);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)
