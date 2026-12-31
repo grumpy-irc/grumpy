@@ -1561,13 +1561,13 @@ void IRCSession::_gs_ResyncNickChange(QString new_, QString old_)
     {
         if (!channel->ContainsUser(old_))
             continue;
+        // This must be updated even if there is no window, users are stored by nick so it can't be changed directly in user
+        channel->ChangeNick(old_, new_);
         if (!this->channels.contains(channel->GetName().toLower()))
             continue;
-        // Get a scrollback window and write a nick change message to it
-        libircclient::User *ux = channel->GetUser(old_);
-        ux->SetNick(new_);
+        // Update the user list of window that belongs to this channel
         Scrollback *scrollback = this->channels[channel->GetName().toLower()];
-        scrollback->UserListChange(old_, ux, UserListChange_Alter);
+        scrollback->UserListChange(old_, channel->GetUser(new_), UserListChange_Alter);
     }
 }
 
