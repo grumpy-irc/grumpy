@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "corewrapper.h"
 #include "grumpyeventhandler.h"
@@ -461,9 +461,28 @@ int GrumpyConf::ProxyType()
     return GCFG->GetValueAsInt("proxy");
 }
 
+QNetworkProxy::ProxyType GrumpyConf::GetQtProxyType(int type)
+{
+    switch (type)
+    {
+        case 1:
+            return QNetworkProxy::Socks5Proxy;
+        case 2:
+            return QNetworkProxy::HttpProxy;
+        case 3:
+            return QNetworkProxy::HttpCachingProxy;
+        case 4:
+            return QNetworkProxy::FtpCachingProxy;
+        default:
+            return QNetworkProxy::NoProxy;
+    }
+}
+
 QNetworkProxy GrumpyConf::GetProxy()
 {
     QNetworkProxy p;
+    // Without this Qt ignores all other options and connects directly
+    p.setType(GrumpyConf::GetQtProxyType(this->ProxyType()));
     p.setHostName(GCFG->GetValueAsString("proxy_hostname", "127.0.0.1"));
     p.setPassword(GCFG->GetValueAsString("proxy_password"));
     p.setUser(GCFG->GetValueAsString("proxy_user"));

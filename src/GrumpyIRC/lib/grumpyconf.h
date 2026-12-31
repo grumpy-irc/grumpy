@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef GRUMPYCONF_H
 #define GRUMPYCONF_H
@@ -123,6 +123,8 @@ namespace GrumpyIRC
             void SetProxy(const QNetworkProxy &proxy);
             bool UsingProxy();
             int ProxyType();
+            //! Convert the type of proxy from configuration to type used by Qt, unknown types are converted to NoProxy
+            static QNetworkProxy::ProxyType GetQtProxyType(int type);
             QNetworkProxy GetProxy();
 
             /////////////////////////////////////////////////////////////////////////

@@ -8,47 +8,37 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "proxy.h"
 #include "grumpyconf.h"
+#include "messagebox.h"
 #include "ui_proxy.h"
 #include "mainwindow.h"
 #include <QNetworkProxy>
 
 using namespace GrumpyIRC;
 
+//! Proxy that was used last time, it doesn't need to be the one from configuration, because user may decide not to remember it
+static QNetworkProxy &LastProxy()
+{
+    static QNetworkProxy proxy(QNetworkProxy::NoProxy);
+    return proxy;
+}
+
 static QNetworkProxy SetProxy(int type, QString host, unsigned int port, QString name, QString pass)
 {
-    QNetworkProxy proxy;
-    switch (type)
+    QNetworkProxy proxy(GrumpyConf::GetQtProxyType(type));
+    if (proxy.type() != QNetworkProxy::NoProxy)
     {
-        case 0:
-            QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
-            MainWindow::Main->ToggleProxy(false);
-            return proxy;
-        case 1:
-            proxy.setType(QNetworkProxy::Socks5Proxy);
-            break;
-        case 2:
-            proxy.setType(QNetworkProxy::HttpProxy);
-            break;
-        case 3:
-            proxy.setType(QNetworkProxy::HttpCachingProxy);
-            break;
-        case 4:
-            proxy.setType(QNetworkProxy::FtpCachingProxy);
-            break;
-        default:
-            return proxy;
+        proxy.setHostName(host);
+        proxy.setPort(port);
+        proxy.setUser(name);
+        proxy.setPassword(pass);
     }
-
-    MainWindow::Main->ToggleProxy(true);
-    proxy.setHostName(host);
-    proxy.setPort(port);
-    proxy.setUser(name);
-    proxy.setPassword(pass);
+    LastProxy() = proxy;
     QNetworkProxy::setApplicationProxy(proxy);
+    MainWindow::Main->ToggleProxy(proxy.type() != QNetworkProxy::NoProxy);
     return proxy;
 }
 
@@ -86,10 +76,19 @@ void Proxy::Enable(bool b)
     if (!b)
     {
         QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
-    } else
-    {
-        QNetworkProxy::setApplicationProxy(CONF->GetProxy());
+        return;
     }
+    QNetworkProxy proxy = LastProxy();
+    if (proxy.type() == QNetworkProxy::NoProxy)
+        proxy = CONF->GetProxy();
+    if (proxy.type() == QNetworkProxy::NoProxy)
+    {
+        // Don't pretend that proxy is enabled, all connections would be direct
+        MainWindow::Main->ToggleProxy(false);
+        MessageBox::Error("Proxy", "There is no proxy configured, please configure it first", MainWindow::Main);
+        return;
+    }
+    QNetworkProxy::setApplicationProxy(proxy);
 }
 
 Proxy::~Proxy()
