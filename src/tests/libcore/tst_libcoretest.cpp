@@ -46,6 +46,7 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCaseBacklog();
         void testCaseScriptApi();
         void testCasePaths();
         void testCaseStripSpecial_data();
@@ -588,6 +589,40 @@ void LibcoreTest::testCaseScriptApi()
     foreach (const QString &function, script->GetFunctions())
         QVERIFY2(js("typeof " + function) == "function", qPrintable(function));
     delete script;
+}
+
+void LibcoreTest::testCaseBacklog()
+{
+    using namespace GrumpyIRC;
+    auto ids = [](const QList<QVariant> &items)
+    {
+        QStringList result;
+        foreach (const QVariant &item, items)
+            result << QString::number(item.toHash()["_id"].toUInt());
+        return result.join(" ");
+    };
+    Scrollback scrollback;
+    for (int i = 0; i < 10; i++)
+        scrollback.InsertText(QString::number(i));
+    QCOMPARE(ids(scrollback.FetchBacklog(5, 2)), QString("3 4"));
+    QCOMPARE(ids(scrollback.FetchBacklog(3, 100)), QString("0 1 2"));
+    QCOMPARE(ids(scrollback.FetchBacklog(3, 3)), QString("0 1 2"));
+    QCOMPARE(ids(scrollback.FetchBacklog(0, 10)), QString());
+    QCOMPARE(ids(scrollback.FetchBacklog(10, 2)), QString("8 9"));
+    QCOMPARE(ids(scrollback.FetchBacklog(50, 2)), QString());
+    // Old items are not available anymore
+    scrollback.Resize(4);
+    QCOMPARE(ids(scrollback.FetchBacklog(8, 100)), QString("6 7"));
+    QCOMPARE(ids(scrollback.FetchBacklog(2, 2)), QString());
+    QCOMPARE(scrollback.GetSITotalCount(), static_cast<scrollback_id_t>(10));
+
+    Scrollback client;
+    client.InsertText("5");
+    client.PrependItems(QList<ScrollbackItem>() << ScrollbackItem("3") << ScrollbackItem("4"));
+    QCOMPARE(client.GetSICount(), 3);
+    QCOMPARE(client.GetItems().first().GetText(), QString("3"));
+    QCOMPARE(client.GetItems().last().GetText(), QString("5"));
+    QCOMPARE(client.GetSITotalCount(), static_cast<scrollback_id_t>(3));
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

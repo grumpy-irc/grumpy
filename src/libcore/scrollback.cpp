@@ -193,14 +193,13 @@ Scrollback *Scrollback::GetParentScrollback()
 void Scrollback::PrependItems(QList<ScrollbackItem> list)
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
-    while (list.count() > 0)
-    {
-        this->_items.insert(0, list.last());
-        list.removeLast();
-    }
-    if (this->_maxItems <  (scrollback_id_t)this->_items.size())
-        this->_maxItems =  (scrollback_id_t)this->_items.size();
-    this->_totalItems +=   (scrollback_id_t)list.size();
+    this->_items = list + this->_items;
+    const scrollback_id_t size = static_cast<scrollback_id_t>(this->_items.size());
+    if (this->_maxItems < size)
+        this->_maxItems = size;
+    // Items that grumpyd sent us were already counted there
+    if (this->_totalItems < size)
+        this->_totalItems = size;
     emit this->Event_Reload();
 }
 
@@ -224,38 +223,16 @@ QList<QVariant> Scrollback::FetchBacklog(scrollback_id_t from, unsigned int size
     if (from > this->_lastItemID)
         return result;
 
-    if (size > from)
+    // Same as in SQL storage, item with ID "from" is not included, because that's the oldest one that client already has
+    const scrollback_id_t first = from > size ? from - size : 0;
+    // Items are sorted by their ID, some of the old ones may be missing if there were too many of them
+    for (int i = static_cast<int>(this->_items.size()) - 1; i >= 0; i--)
     {
-        size = from;
-    }
-
-    scrollback_id_t current_item_id = from;
-    int current_item_index = 0;
-    // we need to find an index of current item, that is the one with id "from"
-    while (current_item_index < this->_items.size())
-    {
-        if (this->_items[current_item_index].GetID() == current_item_id)
+        const scrollback_id_t id = this->_items[i].GetID();
+        if (id < first)
             break;
-        current_item_index++;
-    }
-    if (current_item_index >= this->_items.size())
-    {
-        // we didn't find this item in current list
-        return result;
-    }
-    while (size--)
-    {
-        if (current_item_index < 0)
-            break;
-        if (this->_items[current_item_index].GetID() == current_item_id)
-        {
-            result.insert(0, QVariant(this->_items[current_item_index].ToHash()));
-        } else
-        {
-            // inconsistency, do something
-            result.insert(0, this->FetchItem(current_item_id).ToHash());
-        }
-        current_item_id--;
+        if (id < from)
+            result.prepend(QVariant(this->_items[i].ToHash()));
     }
 
     return result;

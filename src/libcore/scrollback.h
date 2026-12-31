@@ -122,6 +122,7 @@ namespace GrumpyIRC
             virtual void Resize(scrollback_id_t size);
             virtual void PrependItems(QList<ScrollbackItem> list);
             virtual ScrollbackItem FetchItem(scrollback_id_t id);
+            //! Returns items that are older than the one with ID "from", size is a maximum number of them
             virtual QList<QVariant> FetchBacklog(scrollback_id_t from, unsigned int size);
             QHash<QString, QVariant> ToHash(int max = 200);
             QHash<QString, QVariant> ToPartialHash();
