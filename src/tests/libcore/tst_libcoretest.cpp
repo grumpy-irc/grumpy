@@ -13,6 +13,9 @@
 #include "../../libcore/resources.h"
 #include "../../libcore/scrollback.h"
 #include "../../libcore/scripting/scriptextension.h"
+#include "../../libcore/highlighter.h"
+#include "../../libirc/libirc/serveraddress.h"
+#include "../../libirc/libircclient/network.h"
 #include <QTemporaryDir>
 
 class LibcoreTest : public QObject
@@ -42,6 +45,8 @@ class LibcoreTest : public QObject
         void testCaseScrollbackState();
         void testCaseAutocompletion_data();
         void testCaseAutocompletion();
+        void testCaseHighlighter_data();
+        void testCaseHighlighter();
 };
 
 // Self-signed certificate for irc.example.org
@@ -458,6 +463,52 @@ void LibcoreTest::testCaseAutocompletion()
     if (result.Success)
         result.FullText.insert(result.Position, '|');
     QCOMPARE(result.FullText, output);
+}
+
+void LibcoreTest::testCaseHighlighter_data()
+{
+    QTest::addColumn<QString>("definition");
+    QTest::addColumn<bool>("regex");
+    QTest::addColumn<bool>("case_sensitive");
+    QTest::addColumn<int>("type");
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<bool>("result");
+    const int message = GrumpyIRC::ScrollbackItemType_Message;
+    QTest::newRow("message") << "word" << false << false << message << "some WORD here" << true;
+    QTest::newRow("no match") << "word" << false << false << message << "something else" << false;
+    QTest::newRow("case") << "word" << false << true << message << "some WORD here" << false;
+    QTest::newRow("notice") << "word" << false << false << static_cast<int>(GrumpyIRC::ScrollbackItemType_Notice) << "word" << true;
+    QTest::newRow("action") << "word" << false << false << static_cast<int>(GrumpyIRC::ScrollbackItemType_Act) << "word" << true;
+    QTest::newRow("join") << "word" << false << false << static_cast<int>(GrumpyIRC::ScrollbackItemType_Join) << "word" << false;
+    QTest::newRow("empty") << "" << false << false << message << "text" << false;
+    QTest::newRow("empty regex") << "" << true << false << message << "text" << false;
+    QTest::newRow("nick") << "$nick" << false << false << message << "hi ME[X]: hello" << true;
+    QTest::newRow("nick, no match") << "$nick" << false << false << message << "hi mex: hello" << false;
+    QTest::newRow("regex") << "w.rd$" << true << false << message << "some WORD" << true;
+    QTest::newRow("regex, case") << "w.rd$" << true << true << message << "some WORD" << false;
+    QTest::newRow("regex, nick") << "^$nick[:,]" << true << false << message << "me[x]: hello" << true;
+    QTest::newRow("regex, nick, no match") << "^$nick[:,]" << true << false << message << "mex: hello" << false;
+}
+
+void LibcoreTest::testCaseHighlighter()
+{
+    using namespace GrumpyIRC;
+    QFETCH(QString, definition);
+    QFETCH(bool, regex);
+    QFETCH(bool, case_sensitive);
+    QFETCH(int, type);
+    QFETCH(QString, text);
+    QFETCH(bool, result);
+    libirc::ServerAddress server("irc.example.org", false, 6667, "me[x]");
+    libircclient::Network network(server, "example");
+    ScrollbackItem item(text, static_cast<ScrollbackItemType>(type));
+    Highlighter highlighter(definition);
+    highlighter.IsRegex = regex;
+    // Options can be changed anytime
+    highlighter.CaseSensitive = !case_sensitive;
+    highlighter.IsMatching(&item, &network);
+    highlighter.CaseSensitive = case_sensitive;
+    QCOMPARE(highlighter.IsMatching(&item, &network), result);
 }
 
 QTEST_GUILESS_MAIN(LibcoreTest)

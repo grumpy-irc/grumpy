@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "../libcore/scrollback.h"
 #include "../libirc/libircclient/network.h"
@@ -96,42 +96,51 @@ bool Highlighter::IsMatching(ScrollbackItem *text, libircclient::Network *networ
     if (text->IsSelf() && !this->MatchingSelf)
         return false;
 
-    if (this->Messages && !(text->GetType() == ScrollbackItemType_Notice || text->GetType() == ScrollbackItemType_Message))
+    if (this->Messages && text->GetType() != ScrollbackItemType_Notice && text->GetType() != ScrollbackItemType_Message && text->GetType() != ScrollbackItemType_Act)
+        return false;
+
+    const QString pattern = this->getPattern(network);
+    // This would match everything
+    if (pattern.isEmpty())
         return false;
 
     if (this->IsRegex)
     {
+        this->regex.setPattern(pattern);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        this->regex.setPattern(this->definition);
-        if (!this->CaseSensitive)
-            this->regex.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
+        this->regex.setPatternOptions(this->CaseSensitive ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption);
         return this->regex.match(text->GetText()).hasMatch();
 #else
-        this->regex.setPattern(this->definition);
-        if (!this->CaseSensitive)
-            this->regex.setCaseSensitivity(Qt::CaseInsensitive);
+        this->regex.setCaseSensitivity(this->CaseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive);
         return this->regex.indexIn(text->GetText()) != -1;
 #endif
-    } else
-    {
-        QString string = this->definition;
-        if (network)
-            string.replace("$nick", network->GetNick());
-        if (!this->CaseSensitive)
-        {
-            string = string.toLower();
-            if (text->GetText().toLower().contains(string))
-                return true;
-        } else
-        {
-            if (text->GetText().contains(string))
-                return true;
-        }
     }
 
-    return false;
+    if (!this->CaseSensitive)
+        return text->GetText().toLower().contains(pattern.toLower());
+    return text->GetText().contains(pattern);
 }
 
+QString Highlighter::getPattern(libircclient::Network *network) const
+{
+    QString pattern = this->definition;
+    if (!network || !pattern.contains("$nick"))
+        return pattern;
+    QString nick = network->GetNick();
+    // Every string contains an empty one
+    if (nick.isEmpty())
+        return QString();
+    if (this->IsRegex)
+    {
+        // Nick can contain characters like [ or |
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        nick = QRegularExpression::escape(nick);
+#else
+        nick = QRegExp::escape(nick);
+#endif
+    }
+    return pattern.replace("$nick", nick);
+}
 
 void GrumpyIRC::Highlighter::SetDefinition(const QString &value)
 {

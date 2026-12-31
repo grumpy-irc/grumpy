@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef HIGHLIGHTER_H
 #define HIGHLIGHTER_H
@@ -56,6 +56,8 @@ namespace GrumpyIRC
             bool MatchingSelf;
             bool IsRegex;
         private:
+            //! Returns definition with all variables replaced, value of them is escaped if this is a regular expression
+            QString getPattern(libircclient::Network *network) const;
             QString definition;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             QRegularExpression regex;
