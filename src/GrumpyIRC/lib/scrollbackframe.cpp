@@ -12,6 +12,7 @@
 
 #include <QScrollBar>
 #include <QMenu>
+#include <QPointer>
 #include <QStringBuilder>
 #include "mainwindow.h"
 #include "corewrapper.h"
@@ -838,6 +839,16 @@ void ScrollbackFrame::RequestClose()
     if (!this->IsDead() && this->GetScrollback()->GetType() != ScrollbackType_User)
     {
         return;
+    }
+    if (this->IsGrumpy() && this->IsNetwork() && this->GetSession()->GetSystemWindow() != this->GetScrollback())
+    {
+        // User wants to close a network on remote Grumpyd, which is dangerous, slow and irreversible
+        // This window can be deleted while we are waiting for answer, for example when connection to grumpyd is restored
+        QPointer<ScrollbackFrame> self(this);
+        if (MessageBox::Question("grumpyd-network-close", "Close window", "Closing a network window on remote bouncer, will delete all history and all channels"\
+                                 " permanently from the database. This is not reversible. For large networks, this may take long time."\
+                                 " Are you sure you want to do that?") != MessageBoxResponse_Yes || !self)
+            return;
     }
     // We need to figure out if we are closing the system window, in that case we need to also delete the corresponding network session that it belonged to
     // the check for system window needs to be done before we request it to be closed as that might remove the reference to it
