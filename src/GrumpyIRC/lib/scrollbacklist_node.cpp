@@ -100,13 +100,13 @@ void ScrollbackList_Node::UpdateIcon()
 void ScrollbackList_Node::UpdateToolTip()
 {
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
-    QString tool_tip = "<b>" + this->text() + "</b>";
+    QString tool_tip = "<b>" + this->text().toHtmlEscaped() + "</b>";
     if (this->scrollback->IsChannel() && this->scrollback->GetSession())
     {
         libircclient::Channel *channel = this->scrollback->GetSession()->GetChannel(this->scrollback->GetScrollback());
         if (!channel)
             return;
-        tool_tip += " Topic: " + channel->GetTopic();
+        tool_tip += " Topic: " + channel->GetTopic().toHtmlEscaped();
         //tool_tip += "<br>User count: " + channel-
     } else if (this->scrollback->IsNetwork() && this->scrollback->GetSession())
     {
@@ -118,7 +118,7 @@ void ScrollbackList_Node::UpdateToolTip()
         QString version = network->GetServerVersion();
         if (!version.isEmpty())
         {
-            tool_tip += " Version: " + version;
+            tool_tip += " Version: " + version.toHtmlEscaped();
         }
     }
     /*if (this->scrollback->IsDead())

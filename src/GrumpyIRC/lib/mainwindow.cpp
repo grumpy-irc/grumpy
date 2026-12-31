@@ -78,6 +78,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     this->identFrame = new QLabel(this);
     this->overviewFrame = new QLabel(this);
     this->windowCount = new QLabel(this);
+    // Don't let Qt guess the format, names from IRC are escaped here
+    this->overviewFrame->setTextFormat(Qt::RichText);
     this->overviewFrame->setTextInteractionFlags(Qt::TextSelectableByMouse);
     this->identFrame->setTextInteractionFlags(Qt::TextSelectableByMouse);
     this->statusFrame->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -273,12 +275,12 @@ void MainWindow::UpdateStatus()
         this->identFrame->setText("");
     else
         this->identFrame->setText(self_ident->ToString() + " " + mode);
-    QString extra = current_scrollback->GetTitle();
+    QString extra = current_scrollback->GetTitle().toHtmlEscaped();
     if (current_scrollback->IsChannel() && current_scrollback->GetSession())
     {
         libircclient::Channel *channel = current_scrollback->GetSession()->GetChannel(current_scrollback->GetScrollback());
         if (channel && !channel->GetMode().IsEmpty())
-            extra += QString(" <b>(") + channel->GetMode().ToString() + QString(")</b>");
+            extra += QString(" <b>(") + channel->GetMode().ToString().toHtmlEscaped() + QString(")</b>");
     }
     if (!current_scrollback->IsGrumpy() && current_scrollback->GetNetwork())
     {
