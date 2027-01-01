@@ -23,7 +23,11 @@ endif()
 
 file (GLOB headers "*.h")
 file (GLOB src "*.cpp")
-file (GLOB resources "*.qrc")
+# Tests use everything what is part of grumpyd, including the SQL files, except of its main()
+file (GLOB grumpyd_src "../../grumpyd/script_engine/*.cpp" "../../grumpyd/*.cpp")
+list (FILTER grumpyd_src EXCLUDE REGEX "/main\\.cpp$")
+set (src ${src} ${grumpyd_src})
+file (GLOB resources "../../grumpyd/*.qrc")
 
 if(QT6_BUILD)
     QT6_WRAP_CPP(grumpyd_ut_HEADERS_MOC ${grumpyd_ut_HEADERS})
@@ -33,11 +37,6 @@ elseif(QT5_BUILD)
     QT5_ADD_RESOURCES(grumpyd_ut_RESOURCES_RCC ${resources})
 else()
     message(FATAL_ERROR "Enable QT5_BUILD or QT6_BUILD")
-endif()
-
-
-if (SQLITE)
-  ADD_DEFINITIONS(-DGRUMPY_SQLITE)
 endif()
 
 ADD_DEFINITIONS(${QT_DEFINITIONS})
