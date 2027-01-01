@@ -9,6 +9,7 @@ jobs:
   unit-tests:
     name: ${{ matrix.platform }} Qt ${{ matrix.qt }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -20,13 +21,17 @@ jobs:
             runner: ubuntu-24.04
             qt: 6
           - platform: macOS
-            runner: macos-13
+            # There are only Intel binaries of Qt 5
+            runner: macos-15-intel
             qt: 5
             qt-version: 5.15.2
+            qt-archives: qtbase qtdeclarative qtmultimedia
           - platform: macOS
-            runner: macos-13
+            runner: macos-15
             qt: 6
             qt-version: 6.8.*
+            qt-archives: qtbase qtdeclarative
+            qt-modules: qtmultimedia
 
     steps:
       - name: Check out sources
@@ -67,8 +72,8 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt-version }}
-          archives: qtbase qtdeclarative
-          modules: qtmultimedia
+          archives: ${{ matrix.qt-archives }}
+          modules: ${{ matrix.qt-modules }}
           cache: true
 
       - name: Install macOS build tools
