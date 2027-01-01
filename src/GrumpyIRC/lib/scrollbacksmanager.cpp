@@ -94,7 +94,8 @@ void ScrollbacksManager::DestroyWindow(ScrollbackFrame *window)
     GRUMPY_PROFILER_INCRCALL(BOOST_CURRENT_FUNCTION);
     if (!window->IsDeletable)
         return;
-    this->SwitchWindow(MainWindow::Main->GetSystem());
+    if (this->currentWidget == window)
+        this->SwitchWindow(MainWindow::Main->GetSystem());
     if (window->TreeNode)
     {
         ScrollbackList_Node *parent = nullptr;
