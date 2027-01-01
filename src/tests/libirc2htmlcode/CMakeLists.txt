@@ -1,7 +1,6 @@
 PROJECT(irc2htmlcode_ut)
 
 SET(QT_USE_QTTEST TRUE)
-SET(CMAKE_BUILD_TYPE Release)
 SET(CMAKE_AUTOMOC ON)
 
 option(QT6_BUILD "Build with Qt6" false)

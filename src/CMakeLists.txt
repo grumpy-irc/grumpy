@@ -28,6 +28,12 @@ if(APPLE)
 endif()
 
 project(GrumpyIRC)
+
+# Visual Studio and Xcode select this when building, not here
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Type of build, for example Release or Debug" FORCE)
+endif()
+
 include(GNUInstallDirs)
 if(WIN32)
     if (${CMAKE_MAJOR_VERSION}.${CMAKE_MINOR_VERSION} GREATER 3.0)
