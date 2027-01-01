@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "keyfilter.h"
 #include "colorbox.h"
@@ -37,7 +37,7 @@ bool KeyFilter::eventFilter(QObject *obj, QEvent *event)
         {
             if (keyEvent->key() == Qt::Key_U)
             {
-                this->parentInput->InsertAtCurrentPosition(QString((char)1));
+                this->parentInput->InsertAtCurrentPosition(QString((char)0x1F));
                 return true;
             }
             if (keyEvent->key() == Qt::Key_B)
@@ -47,7 +47,7 @@ bool KeyFilter::eventFilter(QObject *obj, QEvent *event)
             }
             if (keyEvent->key() == Qt::Key_I)
             {
-                this->parentInput->InsertAtCurrentPosition(QString((char)16));
+                this->parentInput->InsertAtCurrentPosition(QString((char)0x1D));
                 return true;
             }
             if (keyEvent->key() == Qt::Key_K)
