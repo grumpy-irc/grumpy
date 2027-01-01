@@ -511,8 +511,12 @@ void ScrollbackFrame::OnScroll()
 
 void ScrollbackFrame::Refresh()
 {
-    this->textEdit->Clear();
-    this->buffer.clear();
+    this->clearItems();
+    // Items that were not displayed yet are going to be inserted again, together with all others
+    this->unwritten_m.lock();
+    this->unwritten.clear();
+    this->unwrittenBlock.clear();
+    this->unwritten_m.unlock();
     this->Refreshing = true;
     foreach (ScrollbackItem item, this->scrollback->GetItems())
         this->_insertText_(item);
