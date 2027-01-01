@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include <libirc/libircclient/network.h>
 #include "scrollbackframe.h"
@@ -356,6 +356,17 @@ void UserFrame::RemoveUser(QString user)
     this->ui->listWidget->removeItemWidget(this->userItem[user]);
     delete this->userItem[user];
     this->userItem.remove(user);
+    this->UpdateInfo();
+}
+
+void UserFrame::Clear()
+{
+    this->users.clear();
+    this->userItem.clear();
+    // This deletes all items
+    this->ui->listWidget->clear();
+    foreach (char mode, this->userCounts.keys())
+        this->userCounts[mode] = 0;
     this->UpdateInfo();
 }
 

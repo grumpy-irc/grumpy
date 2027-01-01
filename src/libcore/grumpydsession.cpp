@@ -1111,7 +1111,9 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
     {
         // There is no such a channel, so let's insert it to network structure
         channel = getNetwork(session)->_st_InsertChannel(&resynced_channel);
-        // Resync the users with scrollback and quit
+        // Resync the users with scrollback and quit, there may still be users from time before we left this channel
+        if (scrollback)
+            scrollback->ClearUserList();
         foreach (libircclient::User *user, channel->GetUsers())
         {
             if (scrollback)
@@ -1124,9 +1126,7 @@ void GrumpydSession::processChannelResync(const QHash<QString, QVariant> &hash)
 
     if (scrollback)
     {
-        // Remove all users from the scrollback's internal user list
-        foreach (libircclient::User *user, channel->GetUsers())
-            scrollback->UserListChange(user->GetNick(), user, UserListChange_Remove, true);
+        scrollback->ClearUserList();
     } else
     {
         GRUMPY_ERROR("request to resync an existing channel for which there is no scrollback: " + channel->GetName());
@@ -1185,6 +1185,7 @@ void GrumpydSession::processSResync(const QHash<QString, QVariant> &parameters)
         if (!channel)
             return;
         // get a list of users in this channel and fill them up to scrollback info
+        result->ClearUserList();
         foreach (libircclient::User *user, channel->GetUsers())
             result->UserListChange(user->GetNick(), user, UserListChange_Insert);
     } else if (result->GetType() == ScrollbackType_User && parameters.contains("network_id"))

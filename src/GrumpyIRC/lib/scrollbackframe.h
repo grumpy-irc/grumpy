@@ -159,6 +159,7 @@ namespace GrumpyIRC
             void UserList_Remove(const QString &user, bool bulk);
             void UserList_Alter(const QString &old, libircclient::User *us);
             void OnFinishSortBulk();
+            void OnUserListCleared();
             void OnDead();
             void OnLink(const QString &url);
             void OnScroll();

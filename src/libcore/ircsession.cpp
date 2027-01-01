@@ -803,6 +803,8 @@ void IRCSession::OnIRCSelfJoin(libircclient::Channel *channel)
     if (this->channels.contains(ln))
     {
         scrollback = this->channels[ln];
+        // Some users could leave while we were not in the channel, list of users is going to be sent by server
+        scrollback->ClearUserList();
         scrollback->SetDead(false);
     }
     else

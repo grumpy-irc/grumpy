@@ -112,6 +112,7 @@ ScrollbackFrame::ScrollbackFrame(ScrollbackFrame *parentWindow, QWidget *parent,
     connect(this->scrollback, SIGNAL(Event_InsertText(ScrollbackItem&)), this, SLOT(_insertText_(ScrollbackItem&)));
     connect(this->scrollback, SIGNAL(Event_Closed()), this, SLOT(OnClosed()));
     connect(this->scrollback, SIGNAL(Event_UserListBulkDone()), this, SLOT(OnFinishSortBulk()));
+    connect(this->scrollback, SIGNAL(Event_UserListCleared()), this, SLOT(OnUserListCleared()));
     connect(this->scrollback, SIGNAL(Event_Show()), this, SLOT(OnShow()));
     connect(this->scrollback, SIGNAL(Event_Hide()), this, SLOT(OnHidden()));
     connect(this->scrollback, SIGNAL(Event_UserRefresh(libircclient::User*)), this, SLOT(UserList_Refresh(libircclient::User*)));
@@ -470,6 +471,12 @@ void ScrollbackFrame::OnFinishSortBulk()
         throw new NullPointerException("this->userFrame", BOOST_CURRENT_FUNCTION);
     this->userFrame->NeedsUpdate = true;
     this->userFrame->Sort();
+}
+
+void ScrollbackFrame::OnUserListCleared()
+{
+    if (this->userFrame)
+        this->userFrame->Clear();
 }
 
 void ScrollbackFrame::OnLink(const QString &url)

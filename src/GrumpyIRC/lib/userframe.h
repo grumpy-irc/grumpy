@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef USERFRAME_H
 #define USERFRAME_H
@@ -40,6 +40,7 @@ namespace GrumpyIRC
             ~UserFrame() override;
             void InsertUser(libircclient::User *user, bool bulk);
             void RemoveUser(QString user);
+            void Clear();
             void RefreshUser(libircclient::User *user);
             void ChangeNick(const QString &new_nick, QString old_nick);
             void SetNetwork(libircclient::Network *Network);

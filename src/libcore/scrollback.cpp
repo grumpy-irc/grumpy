@@ -270,6 +270,11 @@ void Scrollback::FinishBulk()
     emit this->Event_UserListBulkDone();
 }
 
+void Scrollback::ClearUserList()
+{
+    emit this->Event_UserListCleared();
+}
+
 bool Scrollback::IsHidden() const
 {
     return this->_sbHidden;

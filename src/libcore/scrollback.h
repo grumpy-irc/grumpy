@@ -118,6 +118,8 @@ namespace GrumpyIRC
             virtual scrollback_id_t GetSITotalCount();
             virtual Scrollback *GetParentScrollback();
             virtual void FinishBulk();
+            //! Called before the user list is filled again, for example when we joined a channel that we left before
+            void ClearUserList();
             virtual bool IsHidden() const;
             virtual void Resize(scrollback_id_t size);
             virtual void PrependItems(QList<ScrollbackItem> list);
@@ -159,6 +161,7 @@ namespace GrumpyIRC
             //! Name of the target was changed, for example when a user we are talking to changed their nick
             void Event_TargetModified();
             void Event_UserListBulkDone();
+            void Event_UserListCleared();
             void Event_Show();
             void Event_Reload();
             void Event_UserRemoved(QString name, bool bulk);
