@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2026
+// Copyright (c) Petr Bena 2026 - 2027
 
 #include <QtTest>
 #include <QDataStream>
@@ -269,7 +269,8 @@ void GPTest::testCompression()
     hash.insert("cid", 1);
     // Larger than a buffer that is used to uncompress the data and not easy to compress
     QByteArray bytes;
-    for (int i = 0; i < 300000; i++)
+    // This must be unsigned, overflow of int is undefined and GCC makes an endless loop of it
+    for (quint32 i = 0; i < 300000; i++)
         bytes.append(static_cast<char>((i * 7919) >> (i % 11)));
     Hash parameters;
     parameters.insert("bytes", bytes);
