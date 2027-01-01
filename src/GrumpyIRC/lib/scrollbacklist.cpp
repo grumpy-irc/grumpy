@@ -334,7 +334,12 @@ void GrumpyIRC::ScrollbackList::on_treeView_customContextMenuRequested(const QPo
     } else if (selectedItem == menuAway_Set)
     {
         if (wx->GetSession())
-            wx->GetSession()->SendRaw(wx->GetScrollback(), "AWAY :" + CONF->GetDefaultAwayReason());
+        {
+            QString reason = CONF->GetDefaultAwayReason();
+            if (wx->GetSession()->GetType() == SessionType_IRC && !((IRCSession*)wx->GetSession())->AwayMessage.isEmpty())
+                reason = ((IRCSession*)wx->GetSession())->AwayMessage;
+            wx->GetSession()->SendRaw(wx->GetScrollback(), "AWAY :" + reason);
+        }
     } else if (selectedItem == menuAway_Uns)
     {
         if (wx->GetSession())

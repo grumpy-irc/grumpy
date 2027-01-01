@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2021
+// Copyright (c) Petr Bena 2021 - 2026
 
 #include "networkinfo.h"
 #include "identity.h"
@@ -63,8 +63,16 @@ libirc::ServerAddress NetworkInfo::ToServerAddress()
         Identity *identity = Identity::Identities[this->PreferredIdentity];
         addr.SetNick(identity->Nick);
         addr.SetIdent(identity->Ident);
+        addr.SetRealname(identity->RealName);
     }
     return addr;
+}
+
+QString NetworkInfo::GetAwayMessage() const
+{
+    if (!Identity::Identities.contains(this->PreferredIdentity))
+        return QString();
+    return Identity::Identities[this->PreferredIdentity]->AwayMessage;
 }
 
 QHash<QString, QVariant> NetworkInfo::ToHash()

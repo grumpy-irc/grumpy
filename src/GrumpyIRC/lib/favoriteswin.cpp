@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2021
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "favoriteswin.h"
 #include "grumpyconf.h"
@@ -210,7 +210,7 @@ void GrumpyIRC::FavoritesWin::on_tv_NetworkList_customContextMenuRequested(const
     } else if (selectedItem == menuConnect)
     {
         NetworkInfo *network = NetworkInfo::NetworksInfo[selected[0]];
-        MainWindow::Main->OpenServer(network->ToServerAddress());
+        MainWindow::Main->OpenServer(network->ToServerAddress(), network->GetAwayMessage());
         this->close();
     }
 }

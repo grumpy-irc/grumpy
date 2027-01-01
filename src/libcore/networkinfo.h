@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2021
+// Copyright (c) Petr Bena 2021 - 2026
 
 #ifndef NETWORKINFO_H
 #define NETWORKINFO_H
@@ -32,6 +32,8 @@ namespace GrumpyIRC
             NetworkInfo(QString name, QString host, int port, int identity, bool ssl, int id = -1);
             NetworkInfo(const QHash<QString, QVariant> &hash);
             libirc::ServerAddress ToServerAddress();
+            //! Away message of preferred identity, empty if there is none
+            QString GetAwayMessage() const;
             QHash<QString, QVariant> ToHash() override;
             void LoadHash(const QHash<QString, QVariant> &hash) override;
             int ID;

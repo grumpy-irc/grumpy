@@ -67,6 +67,8 @@ namespace GrumpyIRC
             IRCSession(unsigned int id, Scrollback *system, Scrollback *root = nullptr);
              ~IRCSession() override;
             bool IsAway(Scrollback *scrollback = nullptr) override;
+            //! Away message for this network, overrides the one from configuration if not empty
+            QString AwayMessage;
             Scrollback *GetSystemWindow() override;
             //! Return a first scrollback that matches the name, keep in mind that scrollbacks may have same name, for unique
             //! instance use SID of the give scrollback

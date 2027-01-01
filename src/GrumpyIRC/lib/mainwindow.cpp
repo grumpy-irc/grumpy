@@ -396,7 +396,7 @@ void MainWindow::OpenIRCNetworkLink(QString link)
     }
 }
 
-void MainWindow::OpenServer(libirc::ServerAddress server)
+void MainWindow::OpenServer(libirc::ServerAddress server, const QString &away_message)
 {
     if (server.UsingSSL() && !QSslSocket::supportsSsl())
     {
@@ -415,12 +415,15 @@ void MainWindow::OpenServer(libirc::ServerAddress server)
     }
     if (server.GetIdent().isEmpty())
         server.SetIdent(CONF->GetIdent());
+    if (server.GetRealname().isEmpty())
+        server.SetRealname(CONF->GetName());
     QString network_name = server.GetHost();
     // We need to create a new scrollback for system window
     ScrollbackFrame *system = this->GetScrollbackManager()->CreateWindow(network_name, nullptr, true);
     // Nick override is empty here as it's obtained from server info
-    IRCSession *sx = IRCSession::Open(system->GetScrollback(), server, network_name, "", "", CONF->GetName(), CONF->GetEncoding());
+    IRCSession *sx = IRCSession::Open(system->GetScrollback(), server, network_name, "", "", server.GetRealname(), CONF->GetEncoding());
     sx->IgnoredNums = CONF->IgnoredNums();
+    sx->AwayMessage = away_message;
 }
 
 void MainWindow::EnableGrumpydContext(bool enable)
@@ -562,7 +565,7 @@ void MainWindow::OnAutoAway()
     GrumpydSession::Sessions_Lock.unlock();
     IRCSession::Sessions_Lock.lock();
     foreach (IRCSession *session, IRCSession::Sessions)
-        session->SetAway(CONF->GetAutoAwayMsg());
+        session->SetAway(session->AwayMessage.isEmpty() ? CONF->GetAutoAwayMsg() : session->AwayMessage);
     IRCSession::Sessions_Lock.unlock();
 }
 

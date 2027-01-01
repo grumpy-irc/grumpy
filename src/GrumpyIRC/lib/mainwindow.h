@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2019
+// Copyright (c) Petr Bena 2015 - 2026
 
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
@@ -76,7 +76,7 @@ namespace GrumpyIRC
             void ExecuteLine(QString line);
             void OpenGrumpy(QString hostname, int port, QString username, QString password, bool ssl);
             void OpenIRCNetworkLink(QString link);
-            void OpenServer(libirc::ServerAddress server);
+            void OpenServer(libirc::ServerAddress server, const QString &away_message = "");
             void EnableGrumpydContext(bool enable);
             void SetupAutoAway();
             void ResetAutoAway();
