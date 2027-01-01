@@ -555,8 +555,8 @@ void GrumpyConf::Save()
         sl.append(sx->ToHash());
     }
     GCFG->SetValue("highlights", ql);
-    if (!sl.isEmpty())
-        GCFG->SetValue("skins", sl);
+    // This needs to be saved even if it's empty, otherwise the last skin that was removed would be loaded again
+    GCFG->SetValue("skins", sl);
     GCFG->SetValue("skin", static_cast<int>(Skin::SkinList.indexOf(Skin::GetCurrent())));
     GCFG->Save();
 }

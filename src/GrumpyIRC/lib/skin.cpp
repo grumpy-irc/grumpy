@@ -91,6 +91,7 @@ void Skin::LoadHash(QHash<QString, QVariant> hash)
     UNSERIALIZE_STRING(Name);
     UNSERIALIZE_COLOR(BackgroundColor);
     UNSERIALIZE_COLOR(Error);
+    UNSERIALIZE_COLOR(Warning);
     UNSERIALIZE_COLOR(HighligtedColor);
     UNSERIALIZE_COLOR(SystemColor);
     UNSERIALIZE_COLOR(SystemInfo);
@@ -98,6 +99,7 @@ void Skin::LoadHash(QHash<QString, QVariant> hash)
     UNSERIALIZE_COLOR(Unread);
     UNSERIALIZE_COLOR(Timestamp);
     UNSERIALIZE_COLOR(UserColor);
+    UNSERIALIZE_COLOR(UserListAwayColor);
     UNSERIALIZE_COLOR(LinkColor);
     UNSERIALIZE_STRING(BackgroundImage);
     UNSERIALIZE_INT(Opacity);
@@ -138,6 +140,7 @@ QHash<QString, QVariant> Skin::ToHash()
     SERIALIZE(FontFamily);
     SERIALIZE_COLOR(BackgroundColor);
     SERIALIZE_COLOR(Error);
+    SERIALIZE_COLOR(Warning);
     SERIALIZE_COLOR(HighligtedColor);
     //SERIALIZE(ModeColors);
     SERIALIZE_COLOR(SystemColor);
@@ -147,6 +150,7 @@ QHash<QString, QVariant> Skin::ToHash()
     SERIALIZE_COLOR(Timestamp);
     SERIALIZE_COLOR(LinkColor);
     SERIALIZE_COLOR(UserColor);
+    SERIALIZE_COLOR(UserListAwayColor);
     SERIALIZE(Opacity);
     SERIALIZE(BackgroundImageOpacity);
     SERIALIZE(BackgroundImage);
@@ -236,12 +240,15 @@ Skin::Skin(Skin *forked)
     this->FontFamily = forked->FontFamily;
     this->TextColor = forked->TextColor;
     this->UserColor = forked->UserColor;
+    this->TextSize = forked->TextSize;
     this->TextFont = forked->TextFont;
+    this->Timestamp = forked->Timestamp;
     this->SystemInfo = forked->SystemInfo;
     this->Unread = forked->Unread;
     this->ModeColors = forked->ModeColors;
     this->Colors = forked->Colors;
     this->LinkColor = forked->LinkColor;
     this->BackgroundImage = forked->BackgroundImage;
+    this->BackgroundImageOpacity = forked->BackgroundImageOpacity;
     this->Opacity = forked->Opacity;
 }
