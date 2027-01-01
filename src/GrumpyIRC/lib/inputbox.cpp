@@ -8,7 +8,7 @@
 //MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //GNU Lesser General Public License for more details.
 
-// Copyright (c) Petr Bena 2015 - 2018
+// Copyright (c) Petr Bena 2015 - 2026
 
 #include "corewrapper.h"
 #include "inputbox.h"
@@ -62,8 +62,8 @@ void InputBox::ProcessInput()
     if (this->history.isEmpty() || this->history.last() != text)
     {
         this->insertToHistory();
-        this->historyPosition = this->history.count();
     }
+    this->historyPosition = this->history.count();
     this->ui->textEdit->setText("");
     CoreWrapper::GrumpyCore->GetCommandProcessor()->ProcessText(text, this->parent->GetScrollback());
 }
@@ -193,9 +193,14 @@ void InputBox::History(bool up)
         this->ui->textEdit->setText(this->history[--this->historyPosition]);
     } else
     {
-        if (this->historyPosition >= (this->history.count()-1))
+        if (this->historyPosition >= this->history.count())
             return;
-        this->ui->textEdit->setText(this->history[++this->historyPosition]);
+        this->historyPosition++;
+        // There is an empty line after the last item
+        if (this->historyPosition == this->history.count())
+            this->ui->textEdit->setText("");
+        else
+            this->ui->textEdit->setText(this->history[this->historyPosition]);
     }
     QTextCursor cursor = this->ui->textEdit->textCursor();
     cursor.setPosition(this->ui->textEdit->toPlainText().size());
@@ -211,6 +216,8 @@ void InputBox::insertToHistory()
         while ((unsigned int)this->history.size() > this->historySize)
         {
             this->history.removeAt(0);
+            if (this->historyPosition > 0)
+                this->historyPosition--;
         }
         UiHooks::OnInputHistInsert(this->parent, line);
         this->history.append(line);
